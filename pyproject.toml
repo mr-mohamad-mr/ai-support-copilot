@@ -1,6 +1,6 @@
 [project]
 name = "ai-support-copilot"
-version = "0.2.0"
+version = "1.0.0"
 description = "Multi-tenant AI support platform: answers from each tenant's own documents, with citations and human handoff."
 requires-python = ">=3.11"
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 (2026-11-28)
+
+First tagged release: [v1.0.0](https://github.com/mr-mohamad-mr/ai-support-copilot/releases/tag/v1.0.0).
+It includes everything listed under 0.1.0 and 0.2.0 below.
+
+### Added
+- Dependabot config (pip and GitHub Actions, weekly).
+- Issue templates (bug report, feature request) and a pull request template.
+- MIT `LICENSE` file.
+
 ## 0.2.0 (2026-11-23)
 
 ### Security
