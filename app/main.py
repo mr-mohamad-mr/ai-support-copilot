@@ -102,7 +102,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="AI Support Copilot", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="AI Support Copilot", version="1.0.0", lifespan=lifespan)
 bearer_scheme = HTTPBearer(auto_error=False)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
