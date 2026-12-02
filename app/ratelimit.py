@@ -68,7 +68,10 @@ class RateLimiter:
                 return max(1, math.ceil(hits[0] + window - now))
             hits.append(now)
             if len(self._hits) > 50_000:  # bound memory under key spraying
-                for k in [k for k, v in self._hits.items() if not v]:
+                # Drop keys with no hit left inside the window. Keys that are
+                # never checked again keep a stale, non-empty deque otherwise.
+                stale = [k for k, v in self._hits.items() if not v or v[-1] <= now - window]
+                for k in stale:
                     del self._hits[k]
             return 0
 
