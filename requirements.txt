@@ -21,6 +21,6 @@ uvloop==0.23.0; sys_platform != "win32" and sys_platform != "cygwin" and platfor
 watchfiles==1.3.0
 websockets==17.4
 # HTTP client for scripts/seed_demo.py
-httpx==0.28.1
+httpx==0.29.0
 httpcore==1.0.9
 certifi==2026.11.20
