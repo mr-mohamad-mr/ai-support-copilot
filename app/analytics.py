@@ -109,9 +109,17 @@ def compute_summary(db: sqlite3.Connection, tenant_id: int, days: int) -> dict:
             citations = json.loads(citations_json or "[]")
         except json.JSONDecodeError:
             continue
-        if not isinstance(citations, list) or not citations:
+        # Skip entries that are not citation objects so one malformed
+        # stored row cannot break the whole summary.
+        citations = [c for c in citations if isinstance(c, dict)] if isinstance(
+            citations, list
+        ) else []
+        if not citations:
             continue
-        top_scores.append(float(citations[0].get("score", 0.0)))
+        try:
+            top_scores.append(float(citations[0].get("score") or 0.0))
+        except (TypeError, ValueError):
+            pass
         for cit in citations:
             doc_id = cit.get("document_id")
             if doc_id is None:
