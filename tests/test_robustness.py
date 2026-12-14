@@ -47,3 +47,15 @@ def test_summary_survives_malformed_citations(tmp_path):
     docs = {d["document_id"]: d["citations"] for d in summary["top_documents"]}
     assert docs == {1: 2, 2: 1}
     assert summary["avg_citation_score"] is not None
+
+
+@pytest.mark.parametrize("token", ["a.b.é", "e30.e30.sig\u00ff"])
+def test_non_ascii_signature_is_auth_error(token):
+    from app import security
+
+    with pytest.raises(security.AuthError):
+        security.decode_token(token)
+
+
+def test_verify_password_non_ascii_digest():
+    assert verify_password("x", "aa$é") is False
