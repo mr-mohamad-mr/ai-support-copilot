@@ -50,8 +50,12 @@ class RateLimiter:
             return 0
         with self._lock:
             now = self._clock()
+            if key not in self._hits:
+                return 0  # read-only check: never allocate state for unseen keys
             hits = self._prune(key, now, window)
             if len(hits) < limit:
+                if not hits:
+                    del self._hits[key]
                 return 0
             return max(1, math.ceil(hits[0] + window - now))
 

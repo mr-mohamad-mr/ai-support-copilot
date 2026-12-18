@@ -126,3 +126,16 @@ def test_empty_keys_are_pruned_when_the_table_grows_large(limiter, clock):
     clock.advance(61)  # every earlier hit is now outside the window
     limiter.hit("trigger")  # the next hit sweeps keys whose hits all expired
     assert len(limiter._hits) == 1  # only "trigger" is left
+
+
+def test_retry_after_does_not_allocate_state_for_unseen_keys(limiter, clock):
+    for i in range(1000):
+        assert limiter.retry_after(f"probe-{i}") == 0
+    assert limiter._hits == {}
+
+
+def test_retry_after_drops_keys_whose_hits_all_expired(limiter, clock):
+    limiter.hit("k")
+    clock.advance(61)
+    assert limiter.retry_after("k") == 0
+    assert "k" not in limiter._hits
