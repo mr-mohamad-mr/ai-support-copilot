@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Security
+- **Widget conversations bound to their visitor**: conversation ids are
+  sequential, so any visitor holding a tenant's public widget key could
+  append messages to another visitor's widget conversation by sending its
+  id. A new widget conversation now returns a one-time `visitor_token`
+  (only its SHA-256 hash is stored, compared in constant time), and
+  continuing it needs the token; every mismatch is the same `404`.
+  Widget conversations created before this change can no longer be
+  continued from the widget (staff can still reply). `widget.js` sends the
+  token and starts a new conversation if the old one is refused.
+- **LLM step prompt-injection guards**: retrieved chunks and the question
+  are wrapped in their own delimiters with look-alike tags defused and
+  invisible format characters stripped; the system prompt states the
+  instruction hierarchy; replies are rejected when they echo the prompt's
+  delimiters or rules, carry a link, e-mail address or phone number that
+  is not in the retrieved sources, or are not text (a non-text reply used
+  to raise and return a `500`). Invisible characters are stripped from
+  accepted replies.
+
 ## 1.0.0 (2026-11-28)
 
 First tagged release: [v1.0.0](https://github.com/mr-mohamad-mr/ai-support-copilot/releases/tag/v1.0.0).

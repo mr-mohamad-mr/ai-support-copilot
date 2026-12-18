@@ -48,6 +48,9 @@
     var open = false;
     var sending = false;
     var conversationId = null;
+    // Secret for continuing this visitor's conversation (returned with the
+    // first reply). Conversation ids alone are not enough.
+    var visitorToken = null;
 
     var button = el("button", "copilot-widget-button", "💬");
     button.type = "button";
@@ -135,27 +138,42 @@
       appendMessage("user", question);
       input.value = "";
 
-      var body = { question: question };
-      if (conversationId) { body.conversation_id = conversationId; }
-      global.fetch(apiBase + "/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Widget-Key": widgetKey },
-        body: JSON.stringify(body),
-      }).then(function (resp) {
-        if (resp.status === 429) {
-          var wait = resp.headers.get("Retry-After");
-          throw new Error("You're sending messages too quickly — please wait " +
-            (wait ? wait + " seconds" : "a moment") + ".");
+      function ask(continuing) {
+        var body = { question: question };
+        if (continuing) {
+          body.conversation_id = conversationId;
+          body.visitor_token = visitorToken;
         }
-        return resp.json().catch(function () { return {}; }).then(function (data) {
-          if (!resp.ok) {
-            var detail = data && data.detail;
-            throw new Error(typeof detail === "string" ? detail : "Request failed (" + resp.status + ")");
+        return global.fetch(apiBase + "/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Widget-Key": widgetKey },
+          body: JSON.stringify(body),
+        }).then(function (resp) {
+          if (resp.status === 404 && continuing) {
+            // The conversation is gone or can no longer be continued:
+            // start a new one with the same question.
+            conversationId = null;
+            visitorToken = null;
+            return ask(false);
           }
-          return data;
+          if (resp.status === 429) {
+            var wait = resp.headers.get("Retry-After");
+            throw new Error("You're sending messages too quickly — please wait " +
+              (wait ? wait + " seconds" : "a moment") + ".");
+          }
+          return resp.json().catch(function () { return {}; }).then(function (data) {
+            if (!resp.ok) {
+              var detail = data && data.detail;
+              throw new Error(typeof detail === "string" ? detail : "Request failed (" + resp.status + ")");
+            }
+            return data;
+          });
         });
-      }).then(function (data) {
+      }
+
+      ask(Boolean(conversationId && visitorToken)).then(function (data) {
         conversationId = data.conversation_id;
+        if (data.visitor_token) { visitorToken = data.visitor_token; }
         appendMessage("assistant", data.answer, data.citations, data.needs_human);
       }).catch(function (err) {
         appendMessage("assistant", "Sorry — I couldn't reach support right now. " + err.message);

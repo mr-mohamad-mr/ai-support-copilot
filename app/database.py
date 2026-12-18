@@ -166,6 +166,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     - ``conversations.channel``: ``app`` (signed-in user) or ``widget``
       (public widget key), so a widget visitor can only continue widget
       conversations.
+    - ``conversations.visitor_token_hash``: SHA-256 of the per-conversation
+      visitor token a widget conversation is continued with. Older widget
+      conversations have none and cannot be continued from the widget.
     - ``chunks.search_text`` + ``chunks_fts``: the FTS5 index. On an
       existing database the search terms are backfilled for every chunk
       and the index is built in one rebuild.
@@ -179,6 +182,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     columns = {row[1] for row in conn.execute("PRAGMA table_info(conversations)")}
     if "channel" not in columns:
         conn.execute("ALTER TABLE conversations ADD COLUMN channel TEXT NOT NULL DEFAULT 'app'")
+        conn.commit()
+    if "visitor_token_hash" not in columns:
+        conn.execute("ALTER TABLE conversations ADD COLUMN visitor_token_hash TEXT")
         conn.commit()
     columns = {row[1] for row in conn.execute("PRAGMA table_info(chunks)")}
     if "search_text" not in columns:

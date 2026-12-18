@@ -627,22 +627,34 @@ def chat(data: ChatIn, principal: PrincipalDep, response: Response, db: DbDep) -
 
     # Resolve (or create) the conversation first: the user's question is
     # stored even when retrieval finds nothing, so handoffs are never lost.
+    visitor_token: str | None = None
     if data.conversation_id is not None:
         conv = _conversation_or_404(db, data.conversation_id, tenant_id)
-        # A widget visitor may only continue widget conversations.
-        if principal["channel"] == "widget" and conv["channel"] != "widget":
+        # A widget visitor may only continue a widget conversation they
+        # started: ids are sequential, so the visitor token is required.
+        # Every mismatch is the same 404, so ids cannot be probed.
+        if principal["channel"] == "widget" and (
+            conv["channel"] != "widget"
+            or not widget.visitor_token_matches(data.visitor_token, conv["visitor_token_hash"])
+        ):
             raise HTTPException(
                 status.HTTP_404_NOT_FOUND, "conversation not found", headers=principal["cors"]
             )
         conversation_id = conv["id"]
     else:
+        token_hash = None
+        if principal["channel"] == "widget":
+            visitor_token = widget.new_visitor_token()
+            token_hash = widget.hash_key(visitor_token)
         cur = db.execute(
-            "INSERT INTO conversations (tenant_id, user_id, title, channel) VALUES (?, ?, ?, ?)",
+            "INSERT INTO conversations (tenant_id, user_id, title, channel, visitor_token_hash)"
+            " VALUES (?, ?, ?, ?, ?)",
             (
                 tenant_id,
                 principal["user_id"],
                 _conversation_title(data.question),
                 principal["channel"],
+                token_hash,
             ),
         )
         conversation_id = cur.lastrowid
@@ -694,6 +706,7 @@ def chat(data: ChatIn, principal: PrincipalDep, response: Response, db: DbDep) -
         needs_human=needs_human,
         top_score=top_score,
         answer_mode=answer_mode,
+        visitor_token=visitor_token,
     )
 
 

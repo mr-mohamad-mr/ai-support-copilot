@@ -64,13 +64,21 @@ def test_widget_key_can_chat(client, alice):
     assert body["needs_human"] is False and "30 days" in body["answer"]
     conv = client.get(f"/conversations/{body['conversation_id']}", headers=alice).json()
     assert conv["channel"] == "widget"
-    # The visitor can continue their own widget conversation.
+    # The visitor can continue their own widget conversation with its token.
+    assert body["visitor_token"].startswith("vt_")
     again = client.post(
         "/chat",
         headers=_wk(key),
-        json={**QUESTION, "conversation_id": body["conversation_id"]},
+        json={
+            **QUESTION,
+            "conversation_id": body["conversation_id"],
+            "visitor_token": body["visitor_token"],
+        },
     )
     assert again.status_code == 200
+    assert again.json()["conversation_id"] == body["conversation_id"]
+    # The token is only handed out once, when the conversation starts.
+    assert again.json()["visitor_token"] is None
 
 
 def test_widget_key_cannot_touch_anything_but_chat(client, alice):

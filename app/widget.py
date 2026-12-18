@@ -11,11 +11,13 @@ rate limit per key + client IP and per key overall, and rotation.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 import sqlite3
 from urllib.parse import urlsplit
 
 KEY_PREFIX = "wk_"
+VISITOR_TOKEN_PREFIX = "vt_"  # noqa: S105 - a prefix, not a secret
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 ALLOWED_METHODS = "POST"
@@ -28,6 +30,22 @@ def new_key() -> str:
 
 def hash_key(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
+
+
+def new_visitor_token() -> str:
+    """A per-conversation secret handed to the widget visitor who started
+    the conversation. Conversation ids are sequential, so the id alone must
+    never be enough to continue someone else's widget conversation."""
+    return VISITOR_TOKEN_PREFIX + secrets.token_urlsafe(24)
+
+
+def visitor_token_matches(token: str | None, stored_hash: str | None) -> bool:
+    """Constant-time check of a visitor token against its stored SHA-256
+    hash. A conversation without a stored hash (created before visitor
+    tokens existed) can never be continued from the widget."""
+    if not token or not stored_hash or not token.startswith(VISITOR_TOKEN_PREFIX):
+        return False
+    return hmac.compare_digest(hash_key(token), stored_hash)
 
 
 def display_prefix(key: str) -> str:

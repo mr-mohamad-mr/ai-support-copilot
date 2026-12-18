@@ -141,9 +141,12 @@ allowlist are refused at the CORS preflight and on the request itself, and
 `Authorization` headers are never allowed cross-origin, so a user token
 cannot be used from another site. Pages served by the Copilot itself
 (such as the `/widget` demo) are always allowed. Requests are rate limited
-per key + client IP and per key, and a widget visitor can only continue
-widget conversations. Conversations from the widget show up in Admin with
-`channel: "widget"`.
+per key + client IP and per key. Conversation ids are sequential, so a
+widget conversation is bound to the visitor who started it: its first reply
+carries a one-time `visitor_token` (only its SHA-256 hash is stored), and
+continuing it needs `conversation_id` **and** that token; anything else is
+a `404`. `widget.js` handles this for you. Conversations from the widget
+show up in Admin with `channel: "widget"`.
 
 ## Retrieval and answers
 
@@ -185,6 +188,19 @@ a timeout) the extractive answer is returned. Cited sources are renumbered
 and only they are returned as citations; `answer_mode` in the response is
 `generated` or `extractive`.
 
+**Prompt-injection guards.** Retrieved chunks and the customer's question
+are treated as untrusted data. Each chunk is wrapped in its own
+`<source id="n">` block and the question in `<customer_question>`; look-alike
+tags inside them are defused and invisible format characters (zero-width,
+bidi overrides, Unicode tag characters) are stripped, so a document or a
+question cannot close its block and pose as another source. The system
+prompt states that only it gives instructions. A reply is also rejected
+(extractive answer instead) when it echoes the prompt's delimiters or rules,
+carries a link, e-mail address or phone number that is not in the retrieved
+sources (an injected phishing link would otherwise pass as "cited" with a
+`[1]` marker), or is not text at all. `tests/test_llm_injection.py` plays
+injected documents and adversarial provider replies through a fake provider.
+
 ```bash
 # Local and free, with Ollama (https://ollama.com):
 ollama pull llama3.2
@@ -218,7 +234,7 @@ COPILOT_LLM_PROVIDER=openai COPILOT_LLM_API_KEY=sk-... COPILOT_LLM_MODEL=gpt-4o-
 | GET | `/documents?page=&page_size=` | Bearer | paginated, own tenant only |
 | GET | `/documents/{id}` | Bearer | document with its chunks |
 | DELETE | `/documents/{id}` | owner/admin | delete document + chunks |
-| POST | `/chat` | Bearer or `X-Widget-Key` | `{question, conversation_id?, top_k?}` → `{answer, citations, needs_human, top_score, answer_mode}` |
+| POST | `/chat` | Bearer or `X-Widget-Key` | `{question, conversation_id?, visitor_token?, top_k?}` → `{answer, citations, needs_human, top_score, answer_mode, visitor_token?}` (widget: `visitor_token` on a new conversation's first reply; required to continue it) |
 | OPTIONS | `/chat` | none | CORS preflight for allowlisted widget origins |
 | GET | `/conversations?page=&page_size=` | Bearer | paginated, own tenant only |
 | GET | `/conversations/{id}` | Bearer | conversation with its messages |
@@ -291,8 +307,9 @@ request.
 Tests use a throwaway SQLite file per test and cover chunking invariants,
 auth and rate limits, roles, tenant isolation, FTS5 retrieval (ranking,
 stemming, index sync on delete, migration of old databases), the widget key
-(scope, rotation, CORS preflight and origin checks, rate limits), the LLM
-step with fake providers (no network), the retrieval eval set, analytics,
+(scope, rotation, CORS preflight and origin checks, rate limits, visitor
+tokens), the LLM step with fake providers (no network) including
+prompt-injection cases, the retrieval eval set, analytics,
 and the frontend (served pages, no-`innerHTML` XSS guard, `node --check` on
 every JS file, a full register → chat journey).
 

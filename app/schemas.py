@@ -99,6 +99,9 @@ MAX_QUESTION_CHARS = 2000
 class ChatIn(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     conversation_id: int | None = None
+    # Widget visitors continue a conversation with the visitor token they
+    # got when it was created (ignored for signed-in users).
+    visitor_token: str | None = Field(default=None, max_length=100)
     top_k: int = Field(default=3, ge=1, le=10)
 
     @field_validator("question")
@@ -130,6 +133,9 @@ class ChatOut(BaseModel):
     # "extractive" (quoted sentences) or "generated" (optional LLM step,
     # citation-checked against the retrieved chunks).
     answer_mode: str = "extractive"
+    # Only on the first reply of a new widget conversation: the secret the
+    # visitor must send (with conversation_id) to continue it.
+    visitor_token: str | None = None
 
 
 class MessageOut(BaseModel):
