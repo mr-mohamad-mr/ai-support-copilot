@@ -13,6 +13,12 @@
   template, `copilot_chat_answers_total{answer_mode="llm|extractive|handoff"}`
   and LLM-step outcomes and latency. Optional `COPILOT_METRICS_TOKEN`;
   `COPILOT_LOG_LEVEL`, `COPILOT_LOG_FORMAT`.
+- **Architecture diagram** (`docs/diagrams/`): `architecture.json` rendered
+  with the fireworks-tech-graph CLI to `architecture.svg` and
+  `architecture.png` (layout, marker and collision checks pass), plus an
+  animated `POST /chat` flow (`chat-flow.svg` with SMIL, `chat-flow.gif`)
+  generated from the SVG's own edge geometry by `chat_flow.py`. Embedded
+  in the README.
 
 ### Security
 - **Widget conversations bound to their visitor**: conversation ids are

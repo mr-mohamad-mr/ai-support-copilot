@@ -31,6 +31,23 @@ own website.
 
 ## Architecture
 
+![Architecture: widget and staff clients, the FastAPI app with widget gate, auth and roles, POST /chat, FTS5/BM25 retrieval, extractive answer, optional LLM step with citation and injection checks, human handoff and observability, over SQLite](docs/diagrams/architecture.png)
+
+How one `POST /chat` from the widget travels through it (the GIF loops; an
+[animated SVG](docs/diagrams/chat-flow.svg) of the same flow plays in a
+browser):
+
+![Animated POST /chat flow: widget key, tenant scope and visitor token, FTS5 + BM25 retrieval, extractive answer, optional LLM rewrite and checks, answer_mode metric and JSON log, or a human handoff](docs/diagrams/chat-flow.gif)
+
+The diagram is rendered from [`docs/diagrams/architecture.json`](docs/diagrams/architecture.json)
+with the [fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph)
+CLI (`render` → `check` → `export-png`), and the flow animation is drawn
+from that SVG's own edge geometry by
+[`docs/diagrams/chat_flow.py`](docs/diagrams/chat_flow.py) (CairoSVG +
+ffmpeg), so the three files cannot drift apart.
+
+Module map:
+
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │ FastAPI app (app/main.py), one process, one SQLite database      │
@@ -41,6 +58,7 @@ own website.
 │  /chat              question → retrieval → cited answer/handoff  │
 │  /conversations     stored chats: list, get, delete              │
 │  /analytics/summary per-tenant usage analytics                   │
+│  /metrics           Prometheus text format                       │
 ├──────────────────────────────────────────────────────────────────┤
 │ app/security.py   PBKDF2 passwords + HS256 JWT (stdlib)          │
 │ app/config.py     env settings; refuses the dev secret in prod   │
@@ -49,7 +67,9 @@ own website.
 │                   heading context + exact char offsets           │
 │ app/retrieval.py  FTS5 candidates → tenant-level BM25, 0..1      │
 │                   score, extractive answer with [n] citations    │
-│ app/llm.py        optional grounded generation + citation check  │
+│ app/llm.py        optional grounded generation + citation and    │
+│                   prompt-injection checks                        │
+│ app/observability.py X-Request-ID, JSON logs, Prometheus /metrics│
 │ app/widget.py     widget keys (hashed), origin allowlist, CORS   │
 │ app/analytics.py  per-tenant usage summary                       │
 │ app/database.py   schema, FTS5 index + triggers, migrations      │

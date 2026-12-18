@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "text_policy": "strict",
+  "width": 1280,
+  "height": 880,
+  "title": "AI Support Copilot — architecture",
+  "subtitle": "one FastAPI process and one SQLite file; middleware wraps every request; the optional LLM step can only rewrite a cited answer",
+  "containers": [
+    {
+      "id": "clients",
+      "x": 30,
+      "y": 96,
+      "width": 1220,
+      "height": 124,
+      "label": "Clients"
+    },
+    {
+      "id": "api",
+      "x": 30,
+      "y": 230,
+      "width": 1220,
+      "height": 390,
+      "label": "FastAPI"
+    },
+    {
+      "id": "data",
+      "x": 30,
+      "y": 650,
+      "width": 1220,
+      "height": 120,
+      "label": "Data"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "visitor",
+      "kind": "user_avatar",
+      "x": 50,
+      "y": 134,
+      "width": 260,
+      "height": 70,
+      "label": "Website visitor",
+      "sublabel": "widget.js on an allowed origin",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "staff",
+      "kind": "user_avatar",
+      "x": 970,
+      "y": 134,
+      "width": 260,
+      "height": 70,
+      "label": "Support team",
+      "sublabel": "web app, Bearer JWT",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "gate",
+      "kind": "rect",
+      "x": 50,
+      "y": 268,
+      "width": 260,
+      "height": 62,
+      "label": "Widget gate",
+      "sublabel": "X-Widget-Key, CORS, rate limit",
+      "fill": "#fef2f2",
+      "stroke": "#dc2626",
+      "flat": true
+    },
+    {
+      "id": "chat",
+      "kind": "double_rect",
+      "x": 510,
+      "y": 268,
+      "width": 260,
+      "height": 62,
+      "label": "POST /chat",
+      "sublabel": "tenant scope, visitor token",
+      "fill": "#ffffff",
+      "stroke": "#2563eb"
+    },
+    {
+      "id": "auth",
+      "kind": "rect",
+      "x": 970,
+      "y": 268,
+      "width": 260,
+      "height": 62,
+      "label": "Auth and roles",
+      "sublabel": "JWT: owner, admin, agent",
+      "fill": "#fef2f2",
+      "stroke": "#dc2626",
+      "flat": true
+    },
+    {
+      "id": "extractive",
+      "kind": "rect",
+      "x": 50,
+      "y": 398,
+      "width": 260,
+      "height": 62,
+      "label": "Extractive answer",
+      "sublabel": "quoted sentences with [n]",
+      "fill": "#f0fdf4",
+      "stroke": "#16a34a",
+      "flat": true
+    },
+    {
+      "id": "retrieval",
+      "kind": "rect",
+      "x": 510,
+      "y": 398,
+      "width": 260,
+      "height": 62,
+      "label": "Retrieval",
+      "sublabel": "FTS5 + BM25, own tenant only",
+      "fill": "#f0fdf4",
+      "stroke": "#16a34a",
+      "flat": true
+    },
+    {
+      "id": "handoff",
+      "kind": "rect",
+      "x": 970,
+      "y": 398,
+      "width": 260,
+      "height": 62,
+      "label": "Human handoff",
+      "sublabel": "needs_human = true",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "llmstep",
+      "kind": "rect",
+      "x": 50,
+      "y": 528,
+      "width": 260,
+      "height": 62,
+      "label": "LLM step (optional)",
+      "sublabel": "citation + injection checks",
+      "fill": "#faf5ff",
+      "stroke": "#9333ea",
+      "flat": true
+    },
+    {
+      "id": "obs",
+      "kind": "rect",
+      "x": 970,
+      "y": 528,
+      "width": 260,
+      "height": 62,
+      "label": "Observability",
+      "sublabel": "request id, timing, counters",
+      "fill": "#f0fdfa",
+      "stroke": "#0d9488",
+      "flat": true
+    },
+    {
+      "id": "provider",
+      "kind": "rect",
+      "x": 50,
+      "y": 685,
+      "width": 260,
+      "height": 62,
+      "label": "LLM provider",
+      "sublabel": "OpenAI-compatible or Ollama",
+      "fill": "#faf5ff",
+      "stroke": "#9333ea",
+      "flat": true
+    },
+    {
+      "id": "sqlite",
+      "kind": "cylinder",
+      "x": 510,
+      "y": 668,
+      "width": 260,
+      "height": 100,
+      "label": "SQLite (WAL)",
+      "sublabel": "documents, chunks_fts, messages",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981"
+    },
+    {
+      "id": "logs",
+      "kind": "rect",
+      "x": 970,
+      "y": 685,
+      "width": 260,
+      "height": 62,
+      "label": "/metrics + JSON logs",
+      "sublabel": "Prometheus text, stderr",
+      "fill": "#f0fdfa",
+      "stroke": "#0d9488",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "a-visitor",
+      "source": "visitor",
+      "target": "gate",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "read",
+      "label": "question"
+    },
+    {
+      "id": "a-staff",
+      "source": "staff",
+      "target": "auth",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "read",
+      "label": "question"
+    },
+    {
+      "id": "a-gate",
+      "source": "gate",
+      "target": "chat",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "read",
+      "label": "tenant from key"
+    },
+    {
+      "id": "a-auth",
+      "source": "auth",
+      "target": "chat",
+      "source_port": "left",
+      "target_port": "right",
+      "flow": "read",
+      "label": "tenant from JWT"
+    },
+    {
+      "id": "a-search",
+      "source": "chat",
+      "target": "retrieval",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "read",
+      "label": "search"
+    },
+    {
+      "id": "a-fts",
+      "source": "retrieval",
+      "target": "sqlite",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "data"
+    },
+    {
+      "id": "a-hits",
+      "source": "retrieval",
+      "target": "extractive",
+      "source_port": "left",
+      "target_port": "right",
+      "flow": "data",
+      "label": "hits"
+    },
+    {
+      "id": "a-nohit",
+      "source": "retrieval",
+      "target": "handoff",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "feedback",
+      "label": "no hit"
+    },
+    {
+      "id": "a-rewrite",
+      "source": "extractive",
+      "target": "llmstep",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "if configured"
+    },
+    {
+      "id": "a-provider",
+      "source": "llmstep",
+      "target": "provider",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "chunks only"
+    },
+    {
+      "id": "a-mode",
+      "source": "handoff",
+      "target": "obs",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "data",
+      "label": "answer_mode"
+    },
+    {
+      "id": "a-export",
+      "source": "obs",
+      "target": "logs",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "data",
+      "label": "export"
+    },
+    {
+      "id": "a-mode-llm",
+      "source": "llmstep",
+      "target": "obs",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data",
+      "label": "llm or extractive"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 40,
+  "legend_y": 800,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "read",
+      "label": "request"
+    },
+    {
+      "flow": "data",
+      "label": "data"
+    },
+    {
+      "flow": "feedback",
+      "label": "handoff"
+    },
+    {
+      "flow": "control",
+      "label": "optional LLM"
+    }
+  ],
+  "footer": "Fireworks Tech Graph method, Style 1 Flat Icon",
+  "footer_x": 40,
+  "footer_y": 850
+}
