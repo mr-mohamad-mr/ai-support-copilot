@@ -350,6 +350,31 @@ $ curl -s localhost:8000/metrics | grep chat_answers
 copilot_chat_answers_total{answer_mode="extractive",channel="app"} 12
 ```
 
+## Built with skills
+
+Agent skills used as references for the latest round of work (their text
+was read as guidance; every change here was written and tested in this
+repo):
+
+- [security-review](https://github.com/getsentry/skills/tree/main/skills/security-review)
+  ([getsentry/skills](https://github.com/getsentry/skills)): trace
+  attacker-controlled input, report only confirmed findings. Led to the
+  widget visitor-token fix (sequential conversation ids could be continued
+  by any visitor holding the public key).
+- [llm-redteam](https://github.com/awarexone/Agentic-Bug-Hunter/tree/main/skills/llm-redteam)
+  ([awarexone/Agentic-Bug-Hunter](https://github.com/awarexone/Agentic-Bug-Hunter)):
+  direct and indirect prompt injection, invisible-unicode smuggling,
+  system-prompt leaks and exfiltration beacons. Led to the delimited prompt
+  and the reply checks in `app/llm.py`, tested in `tests/test_llm_injection.py`.
+- [observability-and-instrumentation](https://github.com/addyosmani/agent-skills/tree/main/skills/observability-and-instrumentation)
+  ([addyosmani/agent-skills](https://github.com/addyosmani/agent-skills)):
+  on-call questions first, correlation ids, structured logs from an
+  allowlist, RED metrics with bounded labels. Led to `app/observability.py`.
+- [fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph)
+  ([yizhiyanhua-ai/fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph)):
+  JSON graph → `render` → `check` → `export-png`, then inspect the PNG.
+  Used for `docs/diagrams/architecture.*`.
+
 ## Development
 
 ```bash

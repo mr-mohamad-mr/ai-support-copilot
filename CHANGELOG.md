@@ -19,6 +19,8 @@
   animated `POST /chat` flow (`chat-flow.svg` with SMIL, `chat-flow.gif`)
   generated from the SVG's own edge geometry by `chat_flow.py`. Embedded
   in the README.
+- README "Built with skills" section listing the agent skills used as
+  references, with links to their source repositories.
 
 ### Security
 - **Widget conversations bound to their visitor**: conversation ids are
