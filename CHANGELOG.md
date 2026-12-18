@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+- **Observability** (`app/observability.py`, stdlib only): an ASGI
+  middleware adds `X-Request-ID` to every response (a caller's id is kept
+  when it is short and plain) and writes one JSON access-log line per
+  request with method, route template, status and `duration_ms`; chat and
+  LLM-step events are logged as JSON too, from an allowlist of fields
+  (no bodies, headers, tokens, keys or IPs). New `GET /metrics` in the
+  Prometheus text format: request count and latency histogram per route
+  template, `copilot_chat_answers_total{answer_mode="llm|extractive|handoff"}`
+  and LLM-step outcomes and latency. Optional `COPILOT_METRICS_TOKEN`;
+  `COPILOT_LOG_LEVEL`, `COPILOT_LOG_FORMAT`.
+
 ### Security
 - **Widget conversations bound to their visitor**: conversation ids are
   sequential, so any visitor holding a tenant's public widget key could

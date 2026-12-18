@@ -41,9 +41,11 @@ import json
 import logging
 import os
 import re
+import time
 import urllib.request
 from typing import Protocol
 
+from . import observability
 from .retrieval import ScoredChunk, citation_for
 
 log = logging.getLogger("copilot.llm")
@@ -289,14 +291,34 @@ def grounded_answer(
     if not hits:
         return None
     system, user = build_prompt(question, hits)
+    start = time.perf_counter()
     try:
         raw = provider.complete(system, user)
     except Exception as exc:  # network errors, timeouts, bad JSON, provider bugs
-        log.warning("LLM step failed, using extractive answer: %s", exc)
+        elapsed = time.perf_counter() - start
+        observability.record_llm("error", elapsed)
+        # The exception type only: provider messages can echo request data.
+        observability.log_event(
+            log,
+            logging.WARNING,
+            "llm_failed",
+            outcome="error",
+            error_type=type(exc).__name__,
+            duration_ms=round(elapsed * 1000, 2),
+        )
         return None
+    elapsed = time.perf_counter() - start
     checked = validate_answer(raw, len(hits), [hit.text for hit in hits])
     if checked is None:
-        log.info("LLM answer rejected by citation check, using extractive answer")
+        observability.record_llm("rejected", elapsed)
+        observability.log_event(
+            log,
+            logging.INFO,
+            "llm_rejected",
+            outcome="rejected",
+            duration_ms=round(elapsed * 1000, 2),
+        )
         return None
+    observability.record_llm("accepted", elapsed)
     text, cited = checked
     return text, [citation_for(hits[i]) for i in cited]

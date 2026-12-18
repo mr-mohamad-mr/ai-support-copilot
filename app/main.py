@@ -3,6 +3,7 @@
 Endpoints
 ---------
 - ``GET /health``
+- ``GET /metrics`` — Prometheus text format (optional bearer token)
 - ``POST /auth/register`` — creates a tenant + its owner user
 - ``POST /auth/login`` — JWT bearer <redacted>
 - ``GET /auth/me`` — current user + tenant
@@ -36,7 +37,10 @@ the resource exists elsewhere).
 
 from __future__ import annotations
 
+import hmac
 import json
+import logging
+import os
 import sqlite3
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -44,11 +48,11 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
-from . import config, llm, ratelimit, widget
+from . import config, llm, observability, ratelimit, widget
 from .analytics import DEFAULT_DAYS, MAX_DAYS, compute_summary
 from .chunking import chunk_text
 from .database import DEFAULT_DB_PATH, connect
@@ -96,6 +100,7 @@ from .security import (
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    observability.configure_logging()
     # Refuse to start with the dev-only JWT secret outside COPILOT_ENV=dev.
     config.validate_settings()
     llm.get_provider()  # fail fast on a misconfigured COPILOT_LLM_PROVIDER
@@ -103,6 +108,10 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="AI Support Copilot", version="1.0.0", lifespan=lifespan)
+# X-Request-ID on every response, one JSON access-log line per request and
+# RED metrics per route template (see app/observability.py).
+app.add_middleware(observability.ObservabilityMiddleware)
+chat_log = logging.getLogger("copilot.chat")
 bearer_scheme = HTTPBearer(auto_error=False)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -206,6 +215,24 @@ def _document_or_404(db: sqlite3.Connection, doc_id: int, tenant_id: int) -> dic
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> PlainTextResponse:
+    """Prometheus text format: request count/latency per route template,
+    chat answers per answer_mode, LLM step outcomes. Aggregate counts only
+    (no tenant, user or request data). When ``COPILOT_METRICS_TOKEN`` is
+    set, a scraper must send it as ``Authorization: Bearer <token>``."""
+    expected = os.environ.get("COPILOT_METRICS_TOKEN", "")
+    if expected and (
+        credentials is None or not hmac.compare_digest(credentials.credentials, expected)
+    ):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "metrics token required")
+    return PlainTextResponse(
+        observability.render_metrics(), media_type="text/plain; version=0.0.4; charset=utf-8"
+    )
 
 
 @app.post("/auth/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -682,6 +709,23 @@ def chat(data: ChatIn, principal: PrincipalDep, response: Response, db: DbDep) -
         answer, citations = FALLBACK_ANSWER, []
         needs_human = True
         top_score = 0.0
+    # Metrics/log name for how the question was answered.
+    if needs_human:
+        metric_mode = "handoff"
+    else:
+        metric_mode = "llm" if answer_mode == "generated" else "extractive"
+    observability.record_answer(metric_mode, principal["channel"])
+    observability.log_event(
+        chat_log,
+        logging.INFO,
+        "chat_answered",
+        tenant_id=tenant_id,
+        channel=principal["channel"],
+        answer_mode=metric_mode,
+        hits=len(hits),
+        top_score=round(top_score, 4),
+        needs_human=needs_human,
+    )
     _store_message(
         db,
         conversation_id,

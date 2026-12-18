@@ -96,6 +96,9 @@ data; `--widget-key` creates a widget key and prints an embed snippet:
 | `COPILOT_TRUST_PROXY` | off | take the client IP from `X-Forwarded-For` (only behind your own proxy) |
 | `COPILOT_LLM_PROVIDER` | unset | `openai`, `openai-compatible`, `ollama` or `none` |
 | `COPILOT_LLM_BASE_URL` / `_MODEL` / `_API_KEY` | per provider | see [LLM step](#optional-grounded-llm-step) |
+| `COPILOT_LOG_LEVEL` | `INFO` | level of the `copilot.*` JSON logs |
+| `COPILOT_LOG_FORMAT` | `json` | `text` for plain log lines while developing |
+| `COPILOT_METRICS_TOKEN` | unset | if set, `GET /metrics` needs `Authorization: Bearer <token>` |
 
 Rate limits are kept in memory per process: right for the single-process
 deployment shipped here; use a shared store before running several workers.
@@ -219,6 +222,7 @@ COPILOT_LLM_PROVIDER=openai COPILOT_LLM_API_KEY=sk-... COPILOT_LLM_MODEL=gpt-4o-
 | Method | Endpoint | Auth | Description |
 | ------ | -------- | ---- | ----------- |
 | GET | `/health` | none | liveness |
+| GET | `/metrics` | none, or `COPILOT_METRICS_TOKEN` | Prometheus text format |
 | POST | `/auth/register` | none | `{tenant_name, username, password}` → tenant + owner (rate limited) |
 | POST | `/auth/login` | none | → `{access_token}` (JWT, 24 h; failed attempts rate limited) |
 | GET | `/auth/me` | Bearer | current user + tenant |
@@ -291,6 +295,41 @@ docker compose run --rm api python scripts/seed_demo.py --base-url http://api:80
 To use a local Ollama from the container, set
 `COPILOT_LLM_BASE_URL=http://host.docker.internal:11434/v1` in `.env`.
 
+## Observability
+
+Built so these questions can be answered from telemetry alone: is `/chat`
+slow or failing, how are questions being answered (LLM, extractive or a
+human handoff), is the LLM provider failing or being rejected, and what
+happened to one request.
+
+- **Request IDs.** Every response carries `X-Request-ID`. A caller's own id
+  (for example from a reverse proxy) is kept when it is 1–64 plain
+  characters (`A-Z a-z 0-9 . _ : -`); otherwise a new one is minted.
+- **Structured logs.** `copilot.*` loggers write one JSON object per line
+  to stderr, each with `ts`, `level`, `event` and the `request_id`:
+  `http_request` (method, route template, status, `duration_ms`),
+  `chat_answered` (tenant id, channel, `answer_mode`, hit count, top score)
+  and `llm_failed` / `llm_rejected` (outcome, exception type, duration).
+  Fields come from an allowlist: questions, answers, document text,
+  headers, tokens, widget keys, visitor tokens, passwords, client IPs and
+  query strings are never logged, and an exception is logged by type only.
+- **Metrics.** `GET /metrics` serves the Prometheus text format (stdlib,
+  no client library): `copilot_http_requests_total{method,route,status}`
+  (status class such as `2xx`), the `copilot_http_request_duration_seconds`
+  histogram, `copilot_chat_answers_total{answer_mode,channel}` with
+  `answer_mode` `llm`, `extractive` or `handoff`, and the LLM step's
+  `copilot_llm_requests_total{outcome}` (`accepted`, `rejected`, `error`)
+  plus its latency histogram. Labels are route *templates* such as
+  `/documents/{doc_id}` (unknown paths are `unmatched`), so cardinality
+  stays bounded. Counters live in process memory, like the rate limits.
+
+```console
+$ curl -si localhost:8000/health | grep -i x-request-id
+x-request-id: 3f2c…
+$ curl -s localhost:8000/metrics | grep chat_answers
+copilot_chat_answers_total{answer_mode="extractive",channel="app"} 12
+```
+
 ## Development
 
 ```bash
@@ -309,7 +348,8 @@ auth and rate limits, roles, tenant isolation, FTS5 retrieval (ranking,
 stemming, index sync on delete, migration of old databases), the widget key
 (scope, rotation, CORS preflight and origin checks, rate limits, visitor
 tokens), the LLM step with fake providers (no network) including
-prompt-injection cases, the retrieval eval set, analytics,
+prompt-injection cases, request IDs, JSON logs (no secrets or bodies) and
+`/metrics`, the retrieval eval set, analytics,
 and the frontend (served pages, no-`innerHTML` XSS guard, `node --check` on
 every JS file, a full register → chat journey).
 
