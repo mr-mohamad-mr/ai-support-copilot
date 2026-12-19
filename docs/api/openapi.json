@@ -1058,7 +1058,7 @@
   "info": {
     "description": "Multi-tenant support API: each tenant's documents are chunked and indexed\n(SQLite FTS5 + BM25), and `POST /chat` answers from them with citations, or\nhands the question off to a human.\n\n**Auth.** Staff sign in with `POST /auth/login` and send\n`Authorization: Bearer <token>`. The embeddable widget sends the tenant's\npublic `X-Widget-Key`, which can only call `POST /chat`.\n\n**Errors.** Every error has the same body: FastAPI's `detail` plus an\n`error` object with a stable `code`, a `message` and the `request_id`\n(also in the `X-Request-ID` header). Validation errors list each invalid\ninput in `error.fields`.\n",
     "title": "AI Support Copilot",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "openapi": "3.1.0",
   "paths": {

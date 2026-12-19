@@ -1,7 +1,7 @@
 # ADR 0003: A public, chat-only widget key with an origin allowlist, and per-conversation visitor tokens
 
 ## Status
-Accepted (widget key and allowlist in 0.2.0; visitor tokens after 1.0.0).
+Accepted (widget key and allowlist in 0.2.0; visitor tokens in 1.1.0).
 
 ## Date
 2026-12-19 (recorded)

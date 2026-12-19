@@ -1,7 +1,7 @@
 # ADR 0005: One versioned, Unicode-normalising analyzer for documents and questions
 
 ## Status
-Accepted (analyzer v2, after 1.0.0; supersedes the ASCII-only v1).
+Accepted (analyzer v2, in 1.1.0; supersedes the ASCII-only v1).
 
 ## Date
 2026-12-19 (recorded)

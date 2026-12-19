@@ -5,4 +5,4 @@ with recursive chunking, FTS5/BM25 retrieval, cited answers with human
 handoff, an embeddable widget and per-tenant analytics.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

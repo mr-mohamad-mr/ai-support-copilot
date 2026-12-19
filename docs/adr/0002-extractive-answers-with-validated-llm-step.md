@@ -1,7 +1,7 @@
 # ADR 0002: Extractive answers by default; an optional LLM step that must pass citation checks
 
 ## Status
-Accepted (LLM step added in 0.2.0; injection guards added after 1.0.0).
+Accepted (LLM step added in 0.2.0; injection guards in 1.1.0).
 
 ## Date
 2026-12-19 (recorded)

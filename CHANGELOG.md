@@ -1,44 +1,25 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-19)
 
-### Fixed
-- `docker-compose.yml` used `start-period` in its healthcheck, which
-  Compose rejects (`start_period`); `docker compose up` failed validation.
-  Found by the new compose check in CI.
-- The signed-out page showed the app nav (a `display: flex` rule beat the
-  `hidden` attribute) and a "Could not load conversations" error; signing
-  out left the previous user's open conversation on the page.
-- The widget was unstyled on customers' sites (its styles lived in the
-  app's stylesheet). `widget.js` now adds a scoped `widget.css` itself;
-  `data-styles="none"` opts out.
-- Focus rings were a translucent box-shadow, invisible on the dark header
-  and dropped in forced-colors mode; they are now outlines.
-
-### Changed
-- **Dependency audit**: new `audit.yml` workflow runs `pip-audit --strict`
-  over the runtime, dev and E2E requirements on push, pull request and
-  weekly. Audit on 2026-12-19: no known vulnerabilities; the manifests
-  have no standard-library shadowing, backports, unpinned or duplicate
-  entries. `greenlet` (Playwright's only dependency) is now pinned too.
-- **Container**: two-stage `Dockerfile` (virtualenv built in a build stage,
-  copied into the runtime), base image pinned by tag and digest
-  (`python:3.12.16-slim-trixie@sha256:d348…0c14`), fixed non-root uid
-  10001, exec-form `HEALTHCHECK`, a stricter `.dockerignore`. Compose adds
-  a read-only root filesystem with tmpfs `/tmp`, `cap_drop: [ALL]`,
-  `no-new-privileges` and memory/pid limits. New CI job: compose
-  validation, `docker build` and `scripts/docker_smoke.sh` (healthcheck,
-  `/health`, sign-up, document, cited `/chat`). Dependabot watches the
-  base image.
-- Accessibility pass from a Web Interface Guidelines audit: skip link, ARIA
-  tabs with arrow keys, `aria-invalid` + focus on empty required fields,
-  `aria-describedby` hints, Enter-to-send in Chat, a polite "Thinking…"
-  status and `aria-controls` in the widget, decorative icons hidden,
-  `.sr-only` instead of inline off-screen styles, tabular numbers,
-  `overscroll-behavior: contain` on chat logs, `theme-color`. Covered by
-  `e2e/test_a11y.py` (keyboard, focus, live regions, WCAG AA contrast).
+Release: [v1.1.0](https://github.com/mr-mohamad-mr/ai-support-copilot/releases/tag/v1.1.0).
+Operators can now see how the Copilot is doing (`/metrics`, request IDs,
+JSON logs), non-English knowledge bases are searchable, the widget is
+styled and keyboard/screen-reader friendly on any site, and widget
+conversations can no longer be continued by another visitor. API errors
+share one envelope, and the API contract is committed as OpenAPI. Quality
+is measured on a held-out eval, in a real browser and in the built
+container on every push. No endpoint or response field was removed:
+error responses keep `detail` (422 items drop only `input` and `ctx`)
+and add `error`. Widget conversations started before this release cannot
+be continued from the widget (see Security).
 
 ### Added
+- **Architecture decision records** (`docs/adr/`): SQLite FTS5 + BM25
+  retrieval, extractive answers with a validated optional LLM step, the
+  public widget key + visitor token model, stdlib observability, and the
+  versioned Unicode analyzer. `tests/test_docs.py` checks the index and the
+  constants the records quote against the code.
 - **Browser E2E tests** (`e2e/`, Playwright + headless Chromium, own CI
   job): sign-up, sign-out and sign-in, a refused wrong password, document
   upload in Admin, in-app chat with a citation, widget key + origin
@@ -79,10 +60,32 @@
   animated `POST /chat` flow (`chat-flow.svg` with SMIL, `chat-flow.gif`)
   generated from the SVG's own edge geometry by `chat_flow.py`. Embedded
   in the README.
-- README "Built with skills" section listing the agent skills used as
-  references, with links to their source repositories.
+- README "Built with skills" table: every agent skill used as a
+  reference, its source repository and what it changed here.
+- Unit tests for widget origin normalisation and the allowlist helpers.
 
 ### Changed
+- **Dependency audit**: new `audit.yml` workflow runs `pip-audit --strict`
+  over the runtime, dev and E2E requirements on push, pull request and
+  weekly. Audit on 2026-12-19: no known vulnerabilities; the manifests
+  have no standard-library shadowing, backports, unpinned or duplicate
+  entries. `greenlet` (Playwright's only dependency) is now pinned too.
+- **Container**: two-stage `Dockerfile` (virtualenv built in a build stage,
+  copied into the runtime), base image pinned by tag and digest
+  (`python:3.12.16-slim-trixie@sha256:d348…0c14`), fixed non-root uid
+  10001, exec-form `HEALTHCHECK`, a stricter `.dockerignore`. Compose adds
+  a read-only root filesystem with tmpfs `/tmp`, `cap_drop: [ALL]`,
+  `no-new-privileges` and memory/pid limits. New CI job: compose
+  validation, `docker build` and `scripts/docker_smoke.sh` (healthcheck,
+  `/health`, sign-up, document, cited `/chat`). Dependabot watches the
+  base image.
+- Accessibility pass from a Web Interface Guidelines audit: skip link, ARIA
+  tabs with arrow keys, `aria-invalid` + focus on empty required fields,
+  `aria-describedby` hints, Enter-to-send in Chat, a polite "Thinking…"
+  status and `aria-controls` in the widget, decorative icons hidden,
+  `.sr-only` instead of inline off-screen styles, tabular numbers,
+  `overscroll-behavior: contain` on chat logs, `theme-color`. Covered by
+  `e2e/test_a11y.py` (keyboard, focus, live regions, WCAG AA contrast).
 - **Search analyzer v2** (`retrieval.normalize`, `ANALYZER_VERSION = 2`):
   text is NFKD-normalised, accents stripped and case-folded before
   tokenizing, and tokens are letters/digits of any script. Before, only
@@ -99,6 +102,30 @@
   (measured 97.41% when the gate was added); new edge-case tests cover the
   proxy-aware client IP, signed-but-invalid tokens, user-management
   conflicts and conversation titles.
+- Dependencies updated: FastAPI 0.166.0, uvicorn 0.56.0, uvloop 0.24.0,
+  httpx 0.29.0, httpx2/httpcore2 2.18.1, idna 3.21, opentelemetry-api
+  1.46.1, packaging 26.4, plus the GitHub Actions used by CI.
+
+### Fixed
+- `docker-compose.yml` used `start-period` in its healthcheck, which
+  Compose rejects (`start_period`); `docker compose up` failed validation.
+  Found by the new compose check in CI.
+- The signed-out page showed the app nav (a `display: flex` rule beat the
+  `hidden` attribute) and a "Could not load conversations" error; signing
+  out left the previous user's open conversation on the page.
+- The widget was unstyled on customers' sites (its styles lived in the
+  app's stylesheet). `widget.js` now adds a scoped `widget.css` itself;
+  `data-styles="none"` opts out.
+- Focus rings were a translucent box-shadow, invisible on the dark header
+  and dropped in forced-colors mode; they are now outlines.
+- Rate limiter: the memory sweep that bounds state under key spraying
+  never removed expired keys (their history is only pruned when the same
+  key is checked again), and `retry_after` allocated state for keys it had
+  never seen. Both fixed, with fake-clock unit tests.
+- A corrupt stored password hash or a non-ASCII token signature raised a
+  `TypeError` (a `500`) instead of failing authentication; a malformed
+  stored citation row could break the analytics summary. All are now
+  handled.
 
 ### Security
 - **Widget conversations bound to their visitor**: conversation ids are

@@ -1,7 +1,7 @@
 # ADR 0004: Request IDs, allowlisted JSON logs and a stdlib Prometheus `/metrics`
 
 ## Status
-Accepted (added after 1.0.0).
+Accepted (added in 1.1.0).
 
 ## Date
 2026-12-19 (recorded)
