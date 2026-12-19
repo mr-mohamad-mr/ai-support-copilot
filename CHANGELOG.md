@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- `docker-compose.yml` used `start-period` in its healthcheck, which
+  Compose rejects (`start_period`); `docker compose up` failed validation.
+  Found by the new compose check in CI.
 - The signed-out page showed the app nav (a `display: flex` rule beat the
   `hidden` attribute) and a "Could not load conversations" error; signing
   out left the previous user's open conversation on the page.
