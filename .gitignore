@@ -5,3 +5,7 @@ __pycache__/
 *.db-shm
 .pytest_cache/
 .env
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
