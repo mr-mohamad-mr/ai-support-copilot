@@ -16,6 +16,11 @@
   and dropped in forced-colors mode; they are now outlines.
 
 ### Changed
+- **Dependency audit**: new `audit.yml` workflow runs `pip-audit --strict`
+  over the runtime, dev and E2E requirements on push, pull request and
+  weekly. Audit on 2026-12-19: no known vulnerabilities; the manifests
+  have no standard-library shadowing, backports, unpinned or duplicate
+  entries. `greenlet` (Playwright's only dependency) is now pinned too.
 - **Container**: two-stage `Dockerfile` (virtualenv built in a build stage,
   copied into the runtime), base image pinned by tag and digest
   (`python:3.12.16-slim-trixie@sha256:d348…0c14`), fixed non-root uid

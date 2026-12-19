@@ -471,8 +471,13 @@ repo):
 .venv/bin/python -m pytest tests/ -q --cov   # line + branch coverage, gate in pyproject.toml
 ```
 
-Dependencies are pinned to exact versions (`requirements.txt` for the app,
-`requirements-dev.txt` adds pytest, ruff and the test client transport).
+Dependencies are pinned to exact versions, transitive ones included
+(`requirements.txt` for the app, `requirements-dev.txt` adds pytest, ruff
+and the test client transport, `requirements-e2e.txt` adds Playwright).
+`.github/workflows/audit.yml` runs `pip-audit --strict` over all three on
+every push, pull request and weekly; Dependabot proposes updates for pip,
+GitHub Actions and the Docker base image. Last audit (2026-12-19): no known
+vulnerabilities, no accepted exceptions.
 CI runs ruff and pytest on Python 3.11 and 3.12 for every push and pull
 request.
 

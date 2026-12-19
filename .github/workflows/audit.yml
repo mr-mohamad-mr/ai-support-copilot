@@ -1,0 +1,31 @@
+name: Dependency audit
+
+# Known-vulnerability scan of every pinned dependency (runtime, dev and
+# E2E requirements) with pip-audit against the PyPI / OSV advisory data.
+# Runs on changes and weekly, so a new advisory for an unchanged pin is
+# still caught. To accept a finding, add `--ignore-vuln <ID>` below with a
+# comment saying why, and record it in the README's Dependencies section.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit
+        run: pip install pip-audit==2.10.1
+      - name: Audit requirements (runtime + dev + e2e)
+        run: pip-audit --strict --progress-spinner off -r requirements-e2e.txt
