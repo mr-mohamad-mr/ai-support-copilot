@@ -15,7 +15,11 @@
    widget, or POST /widget-key). It can only ask /chat questions; it cannot
    read or change documents, users or conversations. The site's origin
    must be on the tenant's allowlist. Never put a login token (JWT) in a
-   web page: the old data-token attribute is refused. */
+   web page: the old data-token attribute is refused.
+
+   Styling: the widget adds its own scoped stylesheet (css/widget.css next
+   to this script) to the host page, so it looks right on any website.
+   data-styles="none" skips that for sites that style it themselves. */
 
 (function (global) {
   "use strict";
@@ -32,9 +36,27 @@
     return node;
   }
 
+  function injectStyles(script) {
+    if (script.getAttribute("data-styles") === "none") { return; }
+    if (document.querySelector("link[data-copilot-widget-styles]")) { return; }
+    var href;
+    try { href = new URL("../css/widget.css", script.src).href; }
+    catch (e) { return; }
+    var link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.setAttribute("data-copilot-widget-styles", "");
+    (document.head || document.documentElement).appendChild(link);
+  }
+
+  var panelCount = 0;
+
   function init() {
     var script = currentScript();
     if (!script) { return; }
+    injectStyles(script);
+    panelCount += 1;
+    var panelId = "copilot-widget-panel-" + panelCount;
     var apiBase = (script.getAttribute("data-api") || "").replace(/\/$/, "");
     var widgetKey = script.getAttribute("data-widget-key") || "";
     var title = script.getAttribute("data-title") || "Support Copilot";
@@ -52,20 +74,28 @@
     // first reply). Conversation ids alone are not enough.
     var visitorToken = null;
 
-    var button = el("button", "copilot-widget-button", "💬");
+    var button = el("button", "copilot-widget-button");
     button.type = "button";
     button.setAttribute("aria-label", "Open support chat");
     button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-controls", panelId);
+    var icon = el("span", null, "💬");
+    icon.setAttribute("aria-hidden", "true");
+    button.appendChild(icon);
 
     var panel = el("div", "copilot-widget-panel");
+    panel.id = panelId;
     panel.hidden = true;
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", title);
 
     var head = el("div", "copilot-widget-head");
     head.appendChild(el("strong", null, title));
-    var closeBtn = el("button", null, "✕");
+    var closeBtn = el("button", "copilot-widget-close");
     closeBtn.type = "button";
+    var closeIcon = el("span", null, "✕");
+    closeIcon.setAttribute("aria-hidden", "true");
+    closeBtn.appendChild(closeIcon);
     closeBtn.setAttribute("aria-label", "Close support chat");
     head.appendChild(closeBtn);
     panel.appendChild(head);
@@ -73,16 +103,24 @@
     var log = el("div", "copilot-widget-log");
     log.setAttribute("role", "log");
     log.setAttribute("aria-live", "polite");
-    log.appendChild(el("p", "empty-state", "Hi! Ask me anything about our products and policies."));
+    log.setAttribute("aria-label", "Support chat messages");
+    log.appendChild(el("p", "copilot-widget-empty", "Hi! Ask me anything about our products and policies."));
     panel.appendChild(log);
+
+    // Polite status line: "Thinking…" while a reply is on its way.
+    var status = el("p", "copilot-widget-status");
+    status.setAttribute("role", "status");
+    panel.appendChild(status);
 
     var form = el("form", "copilot-widget-form");
     var input = el("input");
     input.type = "text";
+    input.name = "question";
+    input.autocomplete = "off";
     input.placeholder = "Type your question…";
     input.maxLength = 2000;
     input.setAttribute("aria-label", "Your question");
-    var send = el("button", "primary", "Send");
+    var send = el("button", "copilot-widget-send", "Send");
     send.type = "submit";
     form.appendChild(input);
     form.appendChild(send);
@@ -102,7 +140,7 @@
     });
 
     function appendMessage(role, content, citations, needsHuman) {
-      var empty = log.querySelector(".empty-state");
+      var empty = log.querySelector(".copilot-widget-empty");
       if (empty) { empty.remove(); }
       var wrap = el("div", "message " + role);
       wrap.appendChild(el("div", null, content));
@@ -135,6 +173,8 @@
       }
       sending = true;
       send.disabled = true;
+      log.setAttribute("aria-busy", "true");
+      status.textContent = "Thinking…";
       appendMessage("user", question);
       input.value = "";
 
@@ -180,6 +220,8 @@
       }).finally(function () {
         sending = false;
         send.disabled = false;
+        log.removeAttribute("aria-busy");
+        status.textContent = "";
         input.focus();
       });
     });

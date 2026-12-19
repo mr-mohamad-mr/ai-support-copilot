@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Fixed
+- The signed-out page showed the app nav (a `display: flex` rule beat the
+  `hidden` attribute) and a "Could not load conversations" error; signing
+  out left the previous user's open conversation on the page.
+- The widget was unstyled on customers' sites (its styles lived in the
+  app's stylesheet). `widget.js` now adds a scoped `widget.css` itself;
+  `data-styles="none"` opts out.
+- Focus rings were a translucent box-shadow, invisible on the dark header
+  and dropped in forced-colors mode; they are now outlines.
+
+### Changed
+- Accessibility pass from a Web Interface Guidelines audit: skip link, ARIA
+  tabs with arrow keys, `aria-invalid` + focus on empty required fields,
+  `aria-describedby` hints, Enter-to-send in Chat, a polite "Thinking…"
+  status and `aria-controls` in the widget, decorative icons hidden,
+  `.sr-only` instead of inline off-screen styles, tabular numbers,
+  `overscroll-behavior: contain` on chat logs, `theme-color`. Covered by
+  `e2e/test_a11y.py` (keyboard, focus, live regions, WCAG AA contrast).
+
 ### Added
 - **Browser E2E tests** (`e2e/`, Playwright + headless Chromium, own CI
   job): sign-up, sign-out and sign-in, a refused wrong password, document

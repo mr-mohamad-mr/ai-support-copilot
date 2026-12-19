@@ -1,0 +1,158 @@
+/* AI Support Copilot — embeddable widget styles.
+   widget.js adds this stylesheet to the host page itself, so the widget is
+   styled on any website. Every rule is scoped to the widget's own classes
+   and its custom properties are set on the widget roots, so nothing here
+   restyles the host page. */
+
+.copilot-widget-button,
+.copilot-widget-panel {
+  --cw-surface: #ffffff;
+  --cw-ink: #1c2333;
+  --cw-muted: #5b6474;
+  --cw-line: #dfe3ea;
+  --cw-brand: #1f3a5f;
+  --cw-brand-hover: #2a4d7d;
+  --cw-soft: #eef1f5;
+  --cw-warn-bg: #fff4d6;
+  --cw-warn-ink: #7a5200;
+  --cw-focus: #1f3a5f;
+  --cw-focus-on-brand: #ffd75e;
+  --cw-radius: 10px;
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+.copilot-widget-panel *,
+.copilot-widget-panel *::before,
+.copilot-widget-panel *::after { box-sizing: border-box; }
+
+.copilot-widget-button {
+  position: fixed;
+  right: max(1.25rem, env(safe-area-inset-right));
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  z-index: 2147483000;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--cw-brand);
+  color: #fff;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 4px 14px rgb(16 24 40 / 0.35);
+}
+.copilot-widget-button:hover { background: var(--cw-brand-hover); }
+
+.copilot-widget-panel {
+  position: fixed;
+  right: max(1.25rem, env(safe-area-inset-right));
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4rem);
+  z-index: 2147483000;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(32rem, calc(100vh - 7rem));
+  display: flex;
+  flex-direction: column;
+  background: var(--cw-surface);
+  color: var(--cw-ink);
+  border: 1px solid var(--cw-line);
+  border-radius: var(--cw-radius);
+  box-shadow: 0 8px 30px rgb(16 24 40 / 0.25);
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-align: left;
+}
+.copilot-widget-panel[hidden] { display: none; }
+
+.copilot-widget-panel button,
+.copilot-widget-panel input { font: inherit; color: inherit; }
+.copilot-widget-panel button {
+  cursor: pointer;
+  border: 1px solid var(--cw-line);
+  background: var(--cw-surface);
+  border-radius: 8px;
+  padding: 0.5rem 0.9rem;
+  touch-action: manipulation;
+}
+.copilot-widget-panel button:disabled { cursor: not-allowed; opacity: 0.55; }
+.copilot-widget-panel button.copilot-widget-send {
+  background: var(--cw-brand);
+  border-color: var(--cw-brand);
+  color: #fff;
+}
+.copilot-widget-panel button.copilot-widget-send:hover:not(:disabled) {
+  background: var(--cw-brand-hover);
+}
+
+/* Keyboard focus: outline (survives forced-colors mode), keyboard only. */
+.copilot-widget-panel :focus-visible { outline: 3px solid var(--cw-focus); outline-offset: 2px; }
+.copilot-widget-button:focus-visible,
+.copilot-widget-head :focus-visible { outline: 3px solid var(--cw-focus-on-brand); outline-offset: 2px; }
+
+.copilot-widget-head {
+  background: var(--cw-brand);
+  color: #fff;
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.copilot-widget-head strong { font-size: 0.95rem; }
+.copilot-widget-head button.copilot-widget-close {
+  color: #fff;
+  border-color: transparent;
+  background: transparent;
+  padding: 0.2rem 0.5rem;
+}
+.copilot-widget-head button.copilot-widget-close:hover { background: rgb(255 255 255 / 0.12); }
+
+.copilot-widget-log {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 12rem;
+}
+.copilot-widget-log .copilot-widget-empty { color: var(--cw-muted); text-align: center; padding: 2rem 1rem; margin: 0; }
+.copilot-widget-log .message {
+  max-width: 92%;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--cw-radius);
+  overflow-wrap: anywhere;
+}
+.copilot-widget-log .message.user { align-self: flex-end; background: var(--cw-brand); color: #fff; }
+.copilot-widget-log .message.assistant { align-self: flex-start; background: var(--cw-soft); }
+.copilot-widget-log .citations { margin: 0.5rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; }
+.copilot-widget-log .citations li { margin-bottom: 0.25rem; }
+.copilot-widget-log .citations .score { color: var(--cw-muted); }
+.copilot-widget-log .handoff-banner {
+  background: var(--cw-warn-bg);
+  color: var(--cw-warn-ink);
+  border: 1px solid #e8c96a;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin-top: 0.6rem;
+}
+/* Always rendered (a live region hidden with display:none may not be
+   announced when it appears); it takes no space while empty. */
+.copilot-widget-status { color: var(--cw-muted); font-size: 0.85rem; padding: 0 0.7rem; margin: 0; }
+
+.copilot-widget-form { display: flex; gap: 0.5rem; padding: 0.6rem; border-top: 1px solid var(--cw-line); margin: 0; }
+.copilot-widget-form input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--cw-line);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  background: var(--cw-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copilot-widget-button,
+  .copilot-widget-panel,
+  .copilot-widget-panel * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}

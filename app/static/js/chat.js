@@ -37,11 +37,21 @@
       this.titleEl = document.getElementById("chat-title");
 
       this.form.addEventListener("submit", this.onSend.bind(this));
+      // Enter sends, Shift+Enter keeps a new line (and IME composition
+      // is left alone).
+      this.input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          ChatView.form.requestSubmit();
+        }
+      });
       this.newBtn.addEventListener("click", this.newConversation.bind(this));
-      this.refreshList();
     },
 
     show: function () {
+      // Loaded on show, not on mount: before sign-in there is no list to
+      // load, and after a sign-in it must be the new user's list.
+      this.refreshList();
       if (!this.conversationId) { this.showEmpty(); }
       this.input.focus();
     },

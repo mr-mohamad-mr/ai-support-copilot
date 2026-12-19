@@ -27,8 +27,30 @@
       document.getElementById("login-form").addEventListener("submit", this.onLogin.bind(this));
       document.getElementById("register-form").addEventListener("submit", this.onRegister.bind(this));
       this.logoutBtn.addEventListener("click", this.onLogout.bind(this));
-      document.querySelectorAll(".auth-tabs button").forEach(function (btn) {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll(".auth-tabs [role=tab]"));
+      tabs.forEach(function (btn, i) {
         btn.addEventListener("click", function () { App.selectAuthTab(btn.dataset.tab); });
+        // ARIA tabs pattern: arrow keys, Home and End move between tabs.
+        btn.addEventListener("keydown", function (event) {
+          var next = null;
+          if (event.key === "ArrowRight") { next = tabs[(i + 1) % tabs.length]; }
+          else if (event.key === "ArrowLeft") { next = tabs[(i - 1 + tabs.length) % tabs.length]; }
+          else if (event.key === "Home") { next = tabs[0]; }
+          else if (event.key === "End") { next = tabs[tabs.length - 1]; }
+          if (!next) { return; }
+          event.preventDefault();
+          App.selectAuthTab(next.dataset.tab);
+          next.focus();
+        });
+      });
+      // The app uses the URL hash for routing, so the skip link moves
+      // focus itself instead of changing the hash.
+      document.getElementById("skip-link").addEventListener("click", function (event) {
+        event.preventDefault();
+        document.getElementById("main").focus();
+      });
+      document.querySelectorAll("form input, form textarea").forEach(function (field) {
+        field.addEventListener("input", function () { field.removeAttribute("aria-invalid"); });
       });
       this.nav.addEventListener("click", function (event) {
         var btn = event.target.closest("button[data-route]");
@@ -48,8 +70,10 @@
     },
 
     selectAuthTab: function (tab) {
-      document.querySelectorAll(".auth-tabs button").forEach(function (btn) {
-        btn.setAttribute("aria-selected", btn.dataset.tab === tab ? "true" : "false");
+      document.querySelectorAll(".auth-tabs [role=tab]").forEach(function (btn) {
+        var selected = btn.dataset.tab === tab;
+        btn.setAttribute("aria-selected", selected ? "true" : "false");
+        btn.tabIndex = selected ? 0 : -1;
       });
       document.getElementById("login-form").hidden = tab !== "login";
       document.getElementById("register-form").hidden = tab !== "register";
@@ -80,6 +104,8 @@
     requireLogin: function () {
       api.logout();
       this.tenantEl.textContent = "";
+      // Drop the previous user's open conversation from the page.
+      Copilot.chat.showEmpty();
       global.location.hash = "#/login";
       this.route();
     },
@@ -122,6 +148,13 @@
       });
     },
 
+    /** Marks the given fields invalid and moves focus to the first one,
+        so the error is next to the field and not only in the toast. */
+    flagInvalid: function (fields) {
+      fields.forEach(function (field) { field.setAttribute("aria-invalid", "true"); });
+      if (fields.length) { fields[0].focus(); }
+    },
+
     readForm: function (form, fields) {
       var values = {};
       fields.forEach(function (name) {
@@ -136,6 +169,10 @@
       var values = this.readForm(form, ["username", "password"]);
       if (!values.username || !values.password) {
         this.toast("Username and password are required.", "error");
+        this.flagInvalid([
+          !values.username && form.elements.username,
+          !values.password && form.elements.password,
+        ].filter(Boolean));
         return;
       }
       var self = this;
@@ -145,7 +182,7 @@
         global.location.hash = "#/chat";
         self.route();
       }).catch(function (err) {
-        self.toast("Sign-in failed: " + err.message, "error");
+        self.toast("Sign-in failed: " + err.message + ". Check the username and password and try again.", "error");
       });
     },
 
@@ -155,6 +192,11 @@
       var values = this.readForm(form, ["tenant_name", "username", "password"]);
       if (!values.tenant_name || !values.username || values.password.length < 8) {
         this.toast("Company name and username are required; password needs at least 8 characters.", "error");
+        this.flagInvalid([
+          !values.tenant_name && form.elements.tenant_name,
+          !values.username && form.elements.username,
+          values.password.length < 8 && form.elements.password,
+        ].filter(Boolean));
         return;
       }
       var self = this;

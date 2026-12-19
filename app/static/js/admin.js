@@ -153,6 +153,7 @@
       var source = this.docSource.value.trim() || "manual";
       if (!title || !content) {
         Copilot.app.toast("Title and content are both required.", "error");
+        Copilot.app.flagInvalid([!title && this.docTitle, !content && this.docContent].filter(Boolean));
         return;
       }
       var self = this;

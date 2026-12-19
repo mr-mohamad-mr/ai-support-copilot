@@ -72,6 +72,7 @@ def test_widget_js_uses_public_widget_key_not_jwt():
     "path, content_type",
     [
         ("/static/css/style.css", "text/css"),
+        ("/static/css/widget.css", "text/css"),
         ("/static/js/api.js", "javascript"),
         ("/static/js/app.js", "javascript"),
         ("/static/js/chat.js", "javascript"),
@@ -193,3 +194,21 @@ def test_handoff_visible_to_admin(client, alice):
     conv_id = chat.json()["conversation_id"]
     detail = client.get(f"/conversations/{conv_id}", headers=alice)
     assert any(m["needs_human"] for m in detail.json()["messages"])
+
+
+def test_widget_css_only_styles_the_widget():
+    """widget.css is added to customers' pages, so every selector must be
+    scoped to the widget's own classes and never restyle the host page."""
+    import re
+
+    css = re.sub(r"/\*.*?\*/", "", (STATIC / "css" / "widget.css").read_text(), flags=re.S)
+    css = re.sub(r"@media[^{]*\{", "", css)  # unwrap media queries
+    selectors = [
+        sel.strip()
+        for block in re.findall(r"([^{}]+)\{", css)
+        for sel in block.split(",")
+        if sel.strip()
+    ]
+    assert selectors
+    for sel in selectors:
+        assert sel.startswith(".copilot-widget-"), sel

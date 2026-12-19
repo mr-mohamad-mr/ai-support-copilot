@@ -81,6 +81,21 @@ def test_sign_out_and_sign_in_again(page: Page, app_url):
     assert page.js_errors == []
 
 
+def test_sign_out_clears_the_previous_users_chat(page: Page, app_url):
+    _register(page, app_url)
+    _upload(page, app_url)
+    page.goto(app_url + "/#/chat")
+    page.get_by_label("Your question").fill("How do I get a refund for an item?")
+    page.get_by_role("button", name="Send").click()
+    expect(page.locator("#chat-log .message.assistant")).to_have_count(1)
+    expect(page.locator("#conv-list li")).to_have_count(1)
+    page.get_by_role("button", name="Sign out").click()
+    _register(page, app_url)  # a different workspace in the same tab
+    expect(page.locator("#chat-log .message")).to_have_count(0)
+    expect(page.locator("#chat-empty")).to_be_visible()
+    expect(page.locator("#conv-list li")).to_have_count(0)
+
+
 def test_wrong_password_is_refused(page: Page, app_url):
     username = _register(page, app_url)
     page.get_by_role("button", name="Sign out").click()

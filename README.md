@@ -171,6 +171,41 @@ continuing it needs `conversation_id` **and** that token; anything else is
 a `404`. `widget.js` handles this for you. Conversations from the widget
 show up in Admin with `channel: "widget"`.
 
+**Styling.** `widget.js` adds its own stylesheet (`/static/css/widget.css`,
+next to the script) to the host page, so the widget is styled on any
+website. Every rule in it is scoped to `.copilot-widget-*` classes (a test
+enforces this), so it never restyles your page. Add `data-styles="none"`
+to the script tag to style it yourself.
+
+## Accessibility
+
+The app and the widget were audited against the
+[Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines)
+and the findings fixed:
+
+- a skip link to the main content (it moves focus without touching the
+  hash route), and keyboard focus shown as a real outline (kept in
+  Windows high-contrast mode), light on the dark header and widget head;
+- the sign-in / create-workspace tabs follow the ARIA tabs pattern
+  (arrow keys, Home/End, roving `tabindex`, `tabpanel`s);
+- empty required fields are marked `aria-invalid` and get focus, hints
+  are tied to their fields with `aria-describedby`, usernames and origins
+  have spellcheck and autocapitalise off;
+- answers arrive in `role="log"` live regions; the widget has a polite
+  "Thinking…" status, `aria-controls`/`aria-expanded` on its launcher,
+  decorative icons hidden from screen readers, `Escape` to close with
+  focus returned to the launcher;
+- in Chat, Enter sends and Shift+Enter adds a line;
+- the signed-out page no longer shows the app nav (a `display: flex` rule
+  beat the `hidden` attribute) or a "could not load conversations" error,
+  and signing out clears the previous user's open conversation;
+- numbers use tabular figures, long titles and answers wrap, scrolling
+  logs do not chain to the page, and `prefers-reduced-motion` is honoured.
+
+`e2e/test_a11y.py` checks these in Chromium, including WCAG AA (4.5:1)
+contrast for every visible text element on the sign-in, chat, admin and
+analytics views and in the widget on a foreign site.
+
 ## Retrieval and answers
 
 `POST /chat` asks a question against the tenant's own documents:
@@ -448,7 +483,7 @@ every JS file, a full register → chat journey).
 **Browser end-to-end tests** (`e2e/`, Playwright with headless Chromium)
 run the real app under uvicorn on a free local port with a throwaway
 database, plus a second local origin that plays the customer's website.
-They create a workspace and sign in through the UI, upload a document in
+`e2e/test_e2e.py` creates a workspace and signs in through the UI, upload a document in
 Admin, ask in Chat and check the citation, create a widget key and
 allowlist the website origin, then use the widget on that website: a cited
 answer, a follow-up handoff, `Escape` closing the panel with focus back on
