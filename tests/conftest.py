@@ -1,5 +1,5 @@
-"""Isolated test setup: a throwaway SQLite file per session, wired into
-the app via the get_db dependency override."""
+"""Isolated test setup: a throwaway SQLite file per test (in pytest's
+``tmp_path``), wired into the app via the get_db dependency override."""
 
 from __future__ import annotations
 
@@ -18,25 +18,33 @@ os.environ.setdefault("COPILOT_SECRET", "test-only-secret-not-for-production")
 # The optional LLM step stays off unless a test opts in.
 os.environ.pop("COPILOT_LLM_PROVIDER", None)
 
-from app import ratelimit  # noqa: E402
+from app import ratelimit, security  # noqa: E402
 from app.database import connect  # noqa: E402
 from app.main import app, get_db  # noqa: E402
 
-TEST_DB = Path(__file__).resolve().parent / "test_copilot.db"
+# Production work factor, read before any test lowers it.
+PRODUCTION_PBKDF2_ITERATIONS = security.PBKDF2_ITERATIONS
+
+
+@pytest.fixture(autouse=True)
+def fast_password_hashing(monkeypatch):
+    """Each PBKDF2 hash at the production work factor costs ~0.2 s and the
+    suite hashes hundreds of passwords. Tests check behaviour, not the work
+    factor (tests/test_auth_hardening.py pins that), so they use 1,000."""
+    monkeypatch.setattr(security, "PBKDF2_ITERATIONS", 1_000)
 
 
 @pytest.fixture()
-def client():
-    # Fresh database per test so registrations never collide across tests.
-    if TEST_DB.exists():
-        TEST_DB.unlink()
-    for suffix in ("-wal", "-shm"):
-        p = Path(str(TEST_DB) + suffix)
-        if p.exists():
-            p.unlink()
+def db_path(tmp_path) -> Path:
+    """The SQLite file the app uses in this test: unique per test, so tests
+    never share state and can run in parallel."""
+    return tmp_path / "copilot.db"
 
+
+@pytest.fixture()
+def client(db_path):
     def _override_db():
-        conn = connect(TEST_DB)
+        conn = connect(db_path)
         try:
             yield conn
         finally:
@@ -47,8 +55,6 @@ def client():
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
-    if TEST_DB.exists():
-        TEST_DB.unlink()
 
 
 def register(client, tenant="Acme Support", username="alice", password="correct-horse"):

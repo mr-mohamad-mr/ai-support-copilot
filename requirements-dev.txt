@@ -10,3 +10,6 @@ httpx2==2.18.1
 httpcore2==2.18.1
 truststore==0.10.5
 ruff==0.17.6
+# Coverage gate (fail_under in pyproject.toml)
+pytest-cov==7.1.0
+coverage==7.18.0

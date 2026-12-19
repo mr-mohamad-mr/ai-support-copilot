@@ -411,6 +411,7 @@ repo):
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/ruff check .
 .venv/bin/python -m pytest tests/ -q
+.venv/bin/python -m pytest tests/ -q --cov   # line + branch coverage, gate in pyproject.toml
 ```
 
 Dependencies are pinned to exact versions (`requirements.txt` for the app,
@@ -418,7 +419,11 @@ Dependencies are pinned to exact versions (`requirements.txt` for the app,
 CI runs ruff and pytest on Python 3.11 and 3.12 for every push and pull
 request.
 
-Tests use a throwaway SQLite file per test and cover chunking invariants,
+Each test gets its own SQLite file in pytest's `tmp_path` (so tests share
+no state), and password hashing runs at a low work factor in tests only
+(the production value is pinned by a test); the suite runs in about 15 s.
+CI fails below 97% line + branch coverage (`fail_under` in
+`pyproject.toml`, set at the measured 97.41%). Tests cover chunking invariants,
 auth and rate limits, roles, tenant isolation, FTS5 retrieval (ranking,
 stemming, index sync on delete, migration of old databases), the widget key
 (scope, rotation, CORS preflight and origin checks, rate limits, visitor

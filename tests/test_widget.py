@@ -3,7 +3,7 @@ preflight + actual requests) and the per-key/IP rate limit."""
 
 from __future__ import annotations
 
-from conftest import TEST_DB, auth_headers, register
+from conftest import auth_headers, register
 
 from app.database import connect
 
@@ -40,7 +40,7 @@ def _preflight(client, origin, headers="content-type,x-widget-key", method="POST
     )
 
 
-def test_create_widget_key_shows_key_once_and_stores_hash(client, alice):
+def test_create_widget_key_shows_key_once_and_stores_hash(client, alice, db_path):
     assert client.get("/widget-key", headers=alice).json()["configured"] is False
     created = _key(client, alice, [SHOP])
     assert created["key"].startswith("wk_") and len(created["key"]) > 30
@@ -49,7 +49,7 @@ def test_create_widget_key_shows_key_once_and_stores_hash(client, alice):
     assert info["configured"] is True
     assert "key" not in info
     assert created["key"].startswith(info["key_prefix"].rstrip("…"))
-    db = connect(TEST_DB)
+    db = connect(db_path)
     stored = db.execute("SELECT key_hash FROM widget_keys").fetchone()[0]
     db.close()
     assert created["key"] not in stored

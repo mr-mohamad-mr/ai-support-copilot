@@ -25,11 +25,16 @@ from .config import secret_key
 
 TOKEN_TTL_SECONDS = 24 * 3600
 
+# PBKDF2-HMAC-SHA256 work factor. Stored hashes do not record it, so
+# changing it invalidates every existing password; tests lower it (see
+# tests/conftest.py) only because each hash otherwise costs ~0.2 s.
+PBKDF2_ITERATIONS = 200_000
+
 
 def hash_password(password: str) -> str:
     """Return ``salt$hash`` (both hex) for storage."""
     salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 200_000)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ITERATIONS)
     return f"{salt.hex()}${digest.hex()}"
 
 
@@ -43,7 +48,7 @@ def verify_password(password: str, stored: str) -> bool:
     except ValueError:
         # A corrupted stored hash must fail verification, not raise.
         return False
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 200_000)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ITERATIONS)
     return hmac.compare_digest(digest.hex().encode(), digest_hex.encode())
 
 

@@ -9,7 +9,6 @@ requires the per-conversation visitor token returned with its first reply.
 from __future__ import annotations
 
 import pytest
-from conftest import TEST_DB
 
 from app import widget
 from app.database import connect
@@ -59,11 +58,11 @@ def test_guessed_id_cannot_append_to_another_visitors_conversation(client, alice
     assert len(_messages(client, alice, victim["conversation_id"])) == 2
 
 
-def test_visitor_tokens_are_unique_and_only_their_hash_is_stored(client, key):
+def test_visitor_tokens_are_unique_and_only_their_hash_is_stored(client, key, db_path):
     first = _chat(client, key).json()
     second = _chat(client, key).json()
     assert first["visitor_token"] != second["visitor_token"]
-    db = connect(TEST_DB)
+    db = connect(db_path)
     rows = db.execute(
         "SELECT id, visitor_token_hash FROM conversations ORDER BY id"
     ).fetchall()
@@ -86,9 +85,9 @@ def test_token_of_one_conversation_does_not_open_another(client, key):
     assert swapped.status_code == 404
 
 
-def test_legacy_widget_conversation_without_token_cannot_be_continued(client, key):
+def test_legacy_widget_conversation_without_token_cannot_be_continued(client, key, db_path):
     conv = _chat(client, key).json()
-    db = connect(TEST_DB)
+    db = connect(db_path)
     db.execute("UPDATE conversations SET visitor_token_hash = NULL")
     db.commit()
     db.close()

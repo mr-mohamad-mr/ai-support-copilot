@@ -24,3 +24,15 @@ known-first-party = ["app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+precision = 2
+# The measured line+branch coverage when the gate was added was 97.41%;
+# raise this when coverage rises, never lower it to make a change pass.
+fail_under = 97
+show_missing = true
+skip_covered = true

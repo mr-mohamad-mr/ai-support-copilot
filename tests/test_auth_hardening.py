@@ -172,18 +172,23 @@ def test_delete_user_rules(client, alice, bob):
     assert resp.status_code == 401
 
 
-def test_role_change_applies_to_existing_tokens(client, alice):
+def test_role_change_applies_to_existing_tokens(client, alice, db_path):
     """The role is read from the database on every request, not trusted
     from the token, so a demotion takes effect immediately."""
     _add_user(client, alice, "dave", "admin")
     admin = _login(client, "dave")
     assert client.get("/users", headers=admin).status_code == 200
-    from conftest import TEST_DB
 
     from app.database import connect
 
-    db = connect(TEST_DB)
+    db = connect(db_path)
     db.execute("UPDATE users SET role = 'agent' WHERE username = 'dave'")
     db.commit()
     db.close()
     assert client.get("/users", headers=admin).status_code == 403
+
+
+def test_password_hashing_uses_the_production_work_factor():
+    from conftest import PRODUCTION_PBKDF2_ITERATIONS
+
+    assert PRODUCTION_PBKDF2_ITERATIONS == 200_000

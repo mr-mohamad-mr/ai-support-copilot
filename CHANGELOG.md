@@ -34,6 +34,17 @@
 - README "Built with skills" section listing the agent skills used as
   references, with links to their source repositories.
 
+### Changed
+- Tests: each test gets its own SQLite file in `tmp_path` (was a fixed
+  file inside `tests/`, shared by every test), a `db_path` fixture
+  replaces the imported constant, and password hashing uses a low work factor in tests only
+  (`security.PBKDF2_ITERATIONS`; the production 200,000 is pinned by a
+  test). Full suite: about 143 s → 15 s locally.
+- CI measures line + branch coverage with pytest-cov and fails below 97%
+  (measured 97.41% when the gate was added); new edge-case tests cover the
+  proxy-aware client IP, signed-but-invalid tokens, user-management
+  conflicts and conversation titles.
+
 ### Security
 - **Widget conversations bound to their visitor**: conversation ids are
   sequential, so any visitor holding a tenant's public widget key could
