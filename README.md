@@ -439,28 +439,27 @@ copilot_chat_answers_total{answer_mode="extractive",channel="app"} 12
 
 ## Built with skills
 
-Agent skills used as references for the latest round of work (their text
-was read as guidance; every change here was written and tested in this
-repo):
+Agent skills used as references for this release. Their text was read as
+guidance; every change was written and tested in this repo.
 
-- [security-review](https://github.com/getsentry/skills/tree/main/skills/security-review)
-  ([getsentry/skills](https://github.com/getsentry/skills)): trace
-  attacker-controlled input, report only confirmed findings. Led to the
-  widget visitor-token fix (sequential conversation ids could be continued
-  by any visitor holding the public key).
-- [llm-redteam](https://github.com/awarexone/Agentic-Bug-Hunter/tree/main/skills/llm-redteam)
-  ([awarexone/Agentic-Bug-Hunter](https://github.com/awarexone/Agentic-Bug-Hunter)):
-  direct and indirect prompt injection, invisible-unicode smuggling,
-  system-prompt leaks and exfiltration beacons. Led to the delimited prompt
-  and the reply checks in `app/llm.py`, tested in `tests/test_llm_injection.py`.
-- [observability-and-instrumentation](https://github.com/addyosmani/agent-skills/tree/main/skills/observability-and-instrumentation)
-  ([addyosmani/agent-skills](https://github.com/addyosmani/agent-skills)):
-  on-call questions first, correlation ids, structured logs from an
-  allowlist, RED metrics with bounded labels. Led to `app/observability.py`.
-- [fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph)
-  ([yizhiyanhua-ai/fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph)):
-  JSON graph → `render` → `check` → `export-png`, then inspect the PNG.
-  Used for `docs/diagrams/architecture.*`.
+| Skill | Source | What it changed here |
+|-------|--------|----------------------|
+| security-review | [getsentry/skills](https://github.com/getsentry/skills) | Traced attacker-controlled input to confirmed findings: the widget visitor-token fix (sequential conversation ids could be continued by any holder of the public key). |
+| llm-redteam | [awarexone/Agentic-Bug-Hunter](https://github.com/awarexone/Agentic-Bug-Hunter) | Direct/indirect prompt injection, invisible-Unicode smuggling, prompt leaks and exfiltration links: the delimited prompt and reply checks in `app/llm.py`, `tests/test_llm_injection.py`. |
+| observability-and-instrumentation | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | On-call questions first, correlation ids, allowlisted structured logs, RED metrics with bounded labels: `app/observability.py`, `/metrics`, `X-Request-ID`. |
+| fireworks-tech-graph | [yizhiyanhua-ai/fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph) | JSON graph → render → check → PNG: `docs/diagrams/architecture.*` and the animated `/chat` flow. |
+| fastapi | [fastapi/fastapi](https://github.com/fastapi/fastapi) | Reusable `Annotated` dependency aliases (`DbDep`, `UserDep`, `ManagerDep`, `PrincipalDep`), documented error responses per route, and the exception handlers behind the error envelope. |
+| api-design-principles | [wshobson/agents](https://github.com/wshobson/agents) | One error envelope (`error.code`, `message`, `request_id`, `fields`) that no longer echoes rejected input; `Location` on create; `pages` on paginated lists. |
+| openapi-spec-generation | [wshobson/agents](https://github.com/wshobson/agents) | Tagged, summarised operations, `ErrorOut` on error statuses, `X-Widget-Key` as an API-key scheme; committed `docs/api/openapi.json` with a staleness test. |
+| python-testing-patterns | [wshobson/agents](https://github.com/wshobson/agents) | A fresh SQLite file per test, a `db_path` fixture, fast hashing in tests only, the 97% line + branch coverage gate and edge-case tests (suite ~143 s → ~15 s). |
+| distributed-search | [proyecto26/system-design-skills](https://github.com/proyecto26/system-design-skills) | Treating the analyzer as part of the index contract: Unicode-normalising analyzer v2 and a versioned one-time reindex on startup (ADR 0005). |
+| eval-audit | [hamelsmu/evals-skills](https://github.com/hamelsmu/evals-skills) | Dev/held-out test split, failure categories from observed misses, Wilson intervals, honest floors and the audit in `docs/evals.md` (noting the LLM step is unevaluated). |
+| webapp-testing | [anthropics/skills](https://github.com/anthropics/skills) | Playwright (Python, headless Chromium) E2E in `e2e/`: sign-up/sign-in, upload, chat, widget key + allowlist, widget on allowed and unlisted origins; own CI job. |
+| web-design-guidelines | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | UI audit: skip link, outline focus rings, ARIA tabs, inline field errors, live-region status, scoped self-injected `widget.css`; found the nav showing while signed out. Checked by `e2e/test_a11y.py` incl. WCAG AA contrast. |
+| devops-engineer | [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) | Two-stage Dockerfile on a digest-pinned base, fixed non-root uid, hardened compose (read-only, `cap_drop: ALL`, limits), CI `docker build` + container smoke test; found a compose healthcheck typo. |
+| dependency-doctor | [Shubhamsaboo/awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps) | Manifest check (no shadowing, backports, unpinned or duplicate entries; pinned `greenlet`) and `pip-audit --strict` in a weekly + per-push workflow. |
+| documentation-and-adrs | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | Five ADRs in `docs/adr/` and `tests/test_docs.py`, which fails when the index or the constants they quote drift from the code. |
+| ship | [garrytan/gstack](https://github.com/garrytan/gstack) | Release discipline: bump level judged from the diff (minor), one CHANGELOG entry cross-checked against every commit since v1.0.0, tag and GitHub Release for v1.1.0. |
 
 ## Design docs
 
