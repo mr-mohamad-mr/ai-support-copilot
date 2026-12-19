@@ -277,6 +277,36 @@ curl -X POST http://127.0.0.1:8000/chat \
 #    "needs_human": false, "top_score": 0.80, "answer_mode": "extractive"}
 ```
 
+### Errors
+
+Every error response has the same shape. `detail` is FastAPI's usual field
+(kept for existing clients); `error` adds a stable `code`, the `message`
+and the `request_id` that is also in the `X-Request-ID` header:
+
+```json
+{"detail": "document not found",
+ "error": {"code": "not_found", "message": "document not found", "request_id": "4f1c…"}}
+```
+
+Codes: `unauthorized` (401), `forbidden` (403), `not_found` (404),
+`method_not_allowed` (405), `conflict` (409), `validation_error` (422, with
+`error.fields: [{field, message}]`), `rate_limited` (429, with
+`Retry-After`), `internal_error` (500, never the exception text).
+Validation errors never echo the rejected input (a password that is too
+short is not sent back). `POST /documents` returns `Location:
+/documents/{id}`; paginated lists include `pages`.
+
+### OpenAPI
+
+The contract is generated from the code and committed at
+[`docs/api/openapi.json`](docs/api/openapi.json) (OpenAPI 3.1): every
+operation is tagged and summarised, both auth schemes are declared
+(`HTTPBearer`, and `APIKeyHeader` for `X-Widget-Key`), and every error
+status is documented with the shared `ErrorOut` schema. The running app
+serves the same spec at `/openapi.json` and interactive docs at `/docs`.
+`tests/test_openapi_spec.py` fails when the committed file is stale;
+regenerate it with `python scripts/export_openapi.py`.
+
 ### Analytics
 
 `GET /analytics/summary?days=14` (`days` 1–90, default 14):

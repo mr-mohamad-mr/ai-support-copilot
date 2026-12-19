@@ -47,12 +47,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse, PlainTextResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
-from . import config, llm, observability, ratelimit, widget
+from . import __version__, config, errors, llm, observability, ratelimit, widget
 from .analytics import DEFAULT_DAYS, MAX_DAYS, compute_summary
 from .chunking import chunk_text
 from .database import DEFAULT_DB_PATH, connect
@@ -73,6 +73,7 @@ from .schemas import (
     DocumentCreate,
     DocumentDetail,
     DocumentOut,
+    ErrorOut,
     LoginIn,
     MessageOut,
     PagedConversations,
@@ -107,12 +108,68 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="AI Support Copilot", version="1.0.0", lifespan=lifespan)
+API_DESCRIPTION = """Multi-tenant support API: each tenant's documents are chunked and indexed
+(SQLite FTS5 + BM25), and `POST /chat` answers from them with citations, or
+hands the question off to a human.
+
+**Auth.** Staff sign in with `POST /auth/login` and send
+`Authorization: Bearer <token>`. The embeddable widget sends the tenant's
+public `X-Widget-Key`, which can only call `POST /chat`.
+
+**Errors.** Every error has the same body: FastAPI's `detail` plus an
+`error` object with a stable `code`, a `message` and the `request_id`
+(also in the `X-Request-ID` header). Validation errors list each invalid
+input in `error.fields`.
+"""
+
+OPENAPI_TAGS = [
+    {"name": "auth", "description": "Register a tenant, sign in, current user."},
+    {"name": "users", "description": "A tenant's admins and agents (owner/admin only)."},
+    {"name": "widget", "description": "The public widget key and its allowed origins."},
+    {"name": "documents", "description": "The knowledge base: ingest, list, read, delete."},
+    {"name": "chat", "description": "Ask a question; cited answer or human handoff."},
+    {"name": "conversations", "description": "Stored conversations and their messages."},
+    {"name": "analytics", "description": "Per-tenant usage summary (owner/admin only)."},
+    {"name": "ops", "description": "Health check."},
+]
+
+app = FastAPI(
+    title="AI Support Copilot",
+    version=__version__,
+    description=API_DESCRIPTION,
+    openapi_tags=OPENAPI_TAGS,
+    lifespan=lifespan,
+)
+# One error envelope for HTTP, validation and unhandled errors (app/errors.py).
+errors.install(app)
 # X-Request-ID on every response, one JSON access-log line per request and
 # RED metrics per route template (see app/observability.py).
 app.add_middleware(observability.ObservabilityMiddleware)
 chat_log = logging.getLogger("copilot.chat")
-bearer_scheme = HTTPBearer(auto_error=False)
+bearer_scheme = HTTPBearer(auto_error=False, description="JWT from POST /auth/login")
+widget_key_scheme = APIKeyHeader(
+    name="X-Widget-Key",
+    auto_error=False,
+    description="The tenant's public widget key; only accepted by POST /chat",
+)
+
+
+def _errors(*codes: int) -> dict[int | str, dict]:
+    """OpenAPI ``responses`` entries for the error statuses an operation
+    can return, all documented with the shared ``ErrorOut`` envelope."""
+    text = {
+        401: "Missing or invalid credentials",
+        403: "Authenticated, but the role or origin is not allowed",
+        404: "Not found in the caller's tenant",
+        409: "Conflicts with an existing resource",
+        422: "Request validation failed",
+        429: "Rate limited; see the Retry-After header",
+    }
+    return {code: {"model": ErrorOut, "description": text[code]} for code in codes}
+
+
+def _pages(total: int, page_size: int) -> int:
+    return (total + page_size - 1) // page_size
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -212,8 +269,8 @@ def _document_or_404(db: sqlite3.Connection, doc_id: int, tenant_id: int) -> dic
     return dict(row)
 
 
-@app.get("/health")
-def health() -> dict:
+@app.get("/health", tags=["ops"], summary="Liveness check")
+def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
@@ -235,7 +292,14 @@ def metrics(
     )
 
 
-@app.post("/auth/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/auth/register",
+    response_model=UserOut,
+    status_code=status.HTTP_201_CREATED,
+    tags=["auth"],
+    summary="Create a tenant and its owner",
+    responses=_errors(409, 422, 429),
+)
 def register(data: RegisterIn, request: Request, db: DbDep) -> UserOut:
     wait = ratelimit.register_attempts.hit(client_ip(request))
     if wait:
@@ -265,7 +329,13 @@ def register(data: RegisterIn, request: Request, db: DbDep) -> UserOut:
     )
 
 
-@app.post("/auth/login", response_model=TokenOut)
+@app.post(
+    "/auth/login",
+    response_model=TokenOut,
+    tags=["auth"],
+    summary="Sign in and get a bearer token",
+    responses=_errors(401, 422, 429),
+)
 def login(data: LoginIn, request: Request, db: DbDep) -> TokenOut:
     # Throttle failed attempts per client IP + username, and per IP overall.
     # Checked before the password so a locked-out caller learns nothing.
@@ -291,7 +361,10 @@ def login(data: LoginIn, request: Request, db: DbDep) -> TokenOut:
     )
 
 
-@app.get("/auth/me", response_model=UserOut)
+@app.get(
+    "/auth/me", response_model=UserOut, tags=["auth"], summary="Current user",
+    responses=_errors(401),
+)
 def me(user: UserDep, db: DbDep) -> UserOut:
     tenant = db.execute("SELECT * FROM tenants WHERE id = ?", (user["tenant_id"],)).fetchone()
     return UserOut(
@@ -299,7 +372,10 @@ def me(user: UserDep, db: DbDep) -> UserOut:
     )
 
 
-@app.get("/tenants/me", response_model=TenantOut)
+@app.get(
+    "/tenants/me", response_model=TenantOut, tags=["auth"], summary="Current tenant",
+    responses=_errors(401),
+)
 def my_tenant(user: UserDep, db: DbDep) -> TenantOut:
     tenant = db.execute("SELECT * FROM tenants WHERE id = ?", (user["tenant_id"],)).fetchone()
     return _tenant_out(tenant)
@@ -316,7 +392,10 @@ def _user_summary(row: sqlite3.Row) -> UserSummary:
     )
 
 
-@app.get("/users", response_model=list[UserSummary])
+@app.get(
+    "/users", response_model=list[UserSummary], tags=["users"], summary="List users",
+    responses=_errors(401, 403),
+)
 def list_users(user: ManagerDep, db: DbDep) -> list[UserSummary]:
     rows = db.execute(
         "SELECT id, username, role, created_at FROM users WHERE tenant_id = ? ORDER BY id",
@@ -325,7 +404,14 @@ def list_users(user: ManagerDep, db: DbDep) -> list[UserSummary]:
     return [_user_summary(r) for r in rows]
 
 
-@app.post("/users", response_model=UserSummary, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/users",
+    response_model=UserSummary,
+    status_code=status.HTTP_201_CREATED,
+    tags=["users"],
+    summary="Add an admin or agent",
+    responses=_errors(401, 403, 409, 422),
+)
 def create_user(data: UserCreate, user: ManagerDep, db: DbDep) -> UserSummary:
     if data.role == "admin" and user["role"] != "owner":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "only the owner can add admins")
@@ -344,7 +430,13 @@ def create_user(data: UserCreate, user: ManagerDep, db: DbDep) -> UserSummary:
     return _user_summary(row)
 
 
-@app.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete(
+    "/users/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["users"],
+    summary="Remove an admin or agent",
+    responses=_errors(401, 403, 404, 422),
+)
 def delete_user(user_id: int, user: ManagerDep, db: DbDep) -> None:
     row = db.execute(
         "SELECT id, role FROM users WHERE id = ? AND tenant_id = ?", (user_id, user["tenant_id"])
@@ -385,12 +477,22 @@ def _set_origins_or_422(db: sqlite3.Connection, tenant_id: int, origins: list[st
         raise HTTPException(422, str(exc)) from exc
 
 
-@app.get("/widget-key", response_model=WidgetKeyInfo)
+@app.get(
+    "/widget-key", response_model=WidgetKeyInfo, tags=["widget"],
+    summary="Widget key status and allowed origins", responses=_errors(401, 403),
+)
 def get_widget_key(user: ManagerDep, db: DbDep) -> WidgetKeyInfo:
     return _widget_info(db, user["tenant_id"])
 
 
-@app.post("/widget-key", response_model=WidgetKeyCreated, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/widget-key",
+    response_model=WidgetKeyCreated,
+    status_code=status.HTTP_201_CREATED,
+    tags=["widget"],
+    summary="Create or rotate the widget key",
+    responses=_errors(401, 403, 422),
+)
 def create_widget_key(
     user: ManagerDep, db: DbDep, data: WidgetKeyIn | None = None
 ) -> WidgetKeyCreated:
@@ -408,21 +510,36 @@ def create_widget_key(
     return WidgetKeyCreated(key=key, **_widget_info(db, user["tenant_id"]).model_dump())
 
 
-@app.put("/widget-key/origins", response_model=WidgetKeyInfo)
+@app.put(
+    "/widget-key/origins", response_model=WidgetKeyInfo, tags=["widget"],
+    summary="Replace the allowed origins", responses=_errors(401, 403, 422),
+)
 def set_widget_origins(data: WidgetOriginsIn, user: ManagerDep, db: DbDep) -> WidgetKeyInfo:
     _set_origins_or_422(db, user["tenant_id"], data.allowed_origins)
     db.commit()
     return _widget_info(db, user["tenant_id"])
 
 
-@app.delete("/widget-key", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete(
+    "/widget-key", status_code=status.HTTP_204_NO_CONTENT, tags=["widget"],
+    summary="Revoke the widget key", responses=_errors(401, 403),
+)
 def revoke_widget_key(user: ManagerDep, db: DbDep) -> None:
     db.execute("DELETE FROM widget_keys WHERE tenant_id = ?", (user["tenant_id"],))
     db.commit()
 
 
-@app.post("/documents", response_model=DocumentDetail, status_code=status.HTTP_201_CREATED)
-def create_document(data: DocumentCreate, user: ManagerDep, db: DbDep) -> DocumentDetail:
+@app.post(
+    "/documents",
+    response_model=DocumentDetail,
+    status_code=status.HTTP_201_CREATED,
+    tags=["documents"],
+    summary="Ingest a text or Markdown document",
+    responses=_errors(401, 403, 422),
+)
+def create_document(
+    data: DocumentCreate, user: ManagerDep, db: DbDep, response: Response
+) -> DocumentDetail:
     chunks = chunk_text(data.content)
     cur = db.execute(
         "INSERT INTO documents (tenant_id, title, source, content, char_count, chunk_count)"
@@ -432,6 +549,7 @@ def create_document(data: DocumentCreate, user: ManagerDep, db: DbDep) -> Docume
     doc_id = cur.lastrowid
     insert_chunks(db, doc_id, user["tenant_id"], chunks)
     db.commit()
+    response.headers["Location"] = f"/documents/{doc_id}"
     return DocumentDetail(
         id=doc_id,
         title=data.title,
@@ -455,7 +573,10 @@ def create_document(data: DocumentCreate, user: ManagerDep, db: DbDep) -> Docume
     )
 
 
-@app.get("/documents", response_model=PagedDocuments)
+@app.get(
+    "/documents", response_model=PagedDocuments, tags=["documents"],
+    summary="List documents (paginated)", responses=_errors(401, 422),
+)
 def list_documents(
     user: UserDep,
     db: DbDep,
@@ -484,10 +605,14 @@ def list_documents(
         total=total,
         page=page,
         page_size=page_size,
+        pages=_pages(total, page_size),
     )
 
 
-@app.get("/documents/{doc_id}", response_model=DocumentDetail)
+@app.get(
+    "/documents/{doc_id}", response_model=DocumentDetail, tags=["documents"],
+    summary="A document with its chunks", responses=_errors(401, 404, 422),
+)
 def get_document(doc_id: int, user: UserDep, db: DbDep) -> DocumentDetail:
     doc = _document_or_404(db, doc_id, user["tenant_id"])
     rows = db.execute(
@@ -510,7 +635,10 @@ def get_document(doc_id: int, user: UserDep, db: DbDep) -> DocumentDetail:
     )
 
 
-@app.delete("/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete(
+    "/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["documents"],
+    summary="Delete a document and its chunks", responses=_errors(401, 403, 404, 422),
+)
 def delete_document(doc_id: int, user: ManagerDep, db: DbDep) -> None:
     _document_or_404(db, doc_id, user["tenant_id"])
     db.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
@@ -573,7 +701,7 @@ def chat_principal(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     db: DbDep,
-    x_widget_key: Annotated[str | None, Header()] = None,
+    x_widget_key: Annotated[str | None, Depends(widget_key_scheme)],
 ) -> dict:
     """Who is asking: a signed-in user (Bearer JWT) or a website visitor
     using the tenant's public widget key (``X-Widget-Key``).
@@ -646,7 +774,16 @@ def chat_preflight(request: Request, db: DbDep) -> Response:
     )
 
 
-@app.post("/chat", response_model=ChatOut)
+@app.post(
+    "/chat",
+    response_model=ChatOut,
+    tags=["chat"],
+    summary="Ask a question",
+    description="Retrieves from the caller's tenant only and answers with citations,"
+    " or sets `needs_human` when nothing in the knowledge base clears the relevance"
+    " floor. Accepts a bearer token or the public `X-Widget-Key`.",
+    responses=_errors(401, 403, 404, 422, 429),
+)
 def chat(data: ChatIn, principal: PrincipalDep, response: Response, db: DbDep) -> ChatOut:
     tenant_id = principal["tenant_id"]
     for name, value in principal["cors"].items():
@@ -754,7 +891,10 @@ def chat(data: ChatIn, principal: PrincipalDep, response: Response, db: DbDep) -
     )
 
 
-@app.get("/conversations", response_model=PagedConversations)
+@app.get(
+    "/conversations", response_model=PagedConversations, tags=["conversations"],
+    summary="List conversations (paginated)", responses=_errors(401, 422),
+)
 def list_conversations(
     user: UserDep,
     db: DbDep,
@@ -784,10 +924,14 @@ def list_conversations(
         total=total,
         page=page,
         page_size=page_size,
+        pages=_pages(total, page_size),
     )
 
 
-@app.get("/conversations/{conv_id}", response_model=ConversationDetail)
+@app.get(
+    "/conversations/{conv_id}", response_model=ConversationDetail, tags=["conversations"],
+    summary="A conversation with its messages", responses=_errors(401, 404, 422),
+)
 def get_conversation(conv_id: int, user: UserDep, db: DbDep) -> ConversationDetail:
     conv = _conversation_or_404(db, conv_id, user["tenant_id"])
     rows = db.execute(
@@ -813,7 +957,11 @@ def get_conversation(conv_id: int, user: UserDep, db: DbDep) -> ConversationDeta
     )
 
 
-@app.delete("/conversations/{conv_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete(
+    "/conversations/{conv_id}", status_code=status.HTTP_204_NO_CONTENT,
+    tags=["conversations"], summary="Delete a conversation",
+    responses=_errors(401, 403, 404, 422),
+)
 def delete_conversation(conv_id: int, user: ManagerDep, db: DbDep) -> None:
     _conversation_or_404(db, conv_id, user["tenant_id"])
     db.execute("DELETE FROM conversations WHERE id = ?", (conv_id,))
@@ -827,7 +975,10 @@ def delete_conversation(conv_id: int, user: ManagerDep, db: DbDep) -> None:
 # ---------------------------------------------------------------------------
 
 
-@app.get("/analytics/summary", response_model=AnalyticsSummary)
+@app.get(
+    "/analytics/summary", response_model=AnalyticsSummary, tags=["analytics"],
+    summary="Usage summary for the last N days", responses=_errors(401, 403, 422),
+)
 def analytics_summary(
     user: ManagerDep,
     db: DbDep,

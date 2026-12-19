@@ -91,6 +91,7 @@ class PagedDocuments(BaseModel):
     total: int
     page: int
     page_size: int
+    pages: int = Field(description="Total number of pages at this page_size")
 
 
 MAX_QUESTION_CHARS = 2000
@@ -163,6 +164,7 @@ class PagedConversations(BaseModel):
     total: int
     page: int
     page_size: int
+    pages: int = Field(description="Total number of pages at this page_size")
 
 
 # --- Public widget key ----------------------------------------------------
@@ -224,3 +226,34 @@ class AnalyticsSummary(BaseModel):
     daily: list[DailyPoint]
     top_documents: list[TopDocument]
     recent_handoffs: list[HandoffItem]
+
+
+# --- Errors (see app/errors.py) --------------------------------------------
+
+
+class FieldError(BaseModel):
+    field: str = Field(description="Dotted location of the invalid input, e.g. body.question")
+    message: str
+
+
+class ErrorInfo(BaseModel):
+    code: str = Field(
+        description="Stable machine-readable code derived from the status: bad_request,"
+        " unauthorized, forbidden, not_found, conflict, validation_error, rate_limited,"
+        " internal_error",
+        examples=["not_found"],
+    )
+    message: str = Field(examples=["document not found"])
+    request_id: str | None = Field(
+        default=None, description="Same value as the X-Request-ID response header"
+    )
+    fields: list[FieldError] | None = Field(
+        default=None, description="Only on validation_error: one entry per invalid input"
+    )
+
+
+class ErrorOut(BaseModel):
+    detail: str | list[dict] = Field(
+        description="FastAPI's own error detail, kept for backward compatibility"
+    )
+    error: ErrorInfo

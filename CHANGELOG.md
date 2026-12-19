@@ -3,6 +3,18 @@
 ## Unreleased
 
 ### Added
+- **Error envelope** (`app/errors.py`): every error keeps FastAPI's
+  `detail` and adds `error: {code, message, request_id}`; validation errors
+  add `error.fields` and no longer echo the rejected input (FastAPI's
+  default `422` sent a too-short password back); unhandled exceptions
+  return a generic `500` with `code = internal_error`.
+- **OpenAPI contract** committed at `docs/api/openapi.json`, generated from
+  the app by `scripts/export_openapi.py`, with a test that fails when it is
+  stale. Operations are tagged and summarised, error statuses are
+  documented with the `ErrorOut` schema, and `X-Widget-Key` is declared as
+  an `APIKeyHeader` security scheme.
+- `POST /documents` returns a `Location` header; paginated lists include
+  `pages`.
 - **Observability** (`app/observability.py`, stdlib only): an ASGI
   middleware adds `X-Request-ID` to every response (a caller's id is kept
   when it is short and plain) and writes one JSON access-log line per
