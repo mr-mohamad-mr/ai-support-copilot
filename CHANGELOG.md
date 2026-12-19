@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Added
+- **Eval audit** ([docs/evals.md](docs/evals.md)): the retrieval eval set
+  gains `split` (dev / held-out test) and `category` fields and 30 held-out
+  test cases. `scripts/eval_retrieval.py` reports hit@1, hit@3, handoff
+  accuracy and wrong-answer rate per split and category with 95% Wilson
+  intervals and lists every miss. Measured: dev 18/18 hit@1, 3/3 handoffs;
+  test 18/22 hit@1, 5/8 handoffs. `tests/test_eval.py` gates on those
+  floors.
 - **Error envelope** (`app/errors.py`): every error keeps FastAPI's
   `detail` and adds `error: {code, message, request_id}`; validation errors
   add `error.fields` and no longer echo the rejected input (FastAPI's

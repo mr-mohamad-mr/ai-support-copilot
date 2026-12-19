@@ -200,11 +200,17 @@ follows, so documents and questions never use different analyzers.
 of about 350 ms per question; FTS5 takes about 17 ms. Ingestion is slower
 because it now indexes (about 1.4 s instead of 0.5 s for the 3.6 MB corpus).
 
-**Quality gate**: `tests/eval/eval_set.json` holds 21 labelled questions
-over the demo documents (18 answerable, 3 off-topic). `tests/test_eval.py`
-fails if hit@1 drops below 85%, hit@3 below 95%, or any off-topic question
-is answered. `python scripts/eval_retrieval.py` prints the per-question
-results (currently 18/18 hit@1, 3/3 handoffs).
+**Quality gate**: `tests/eval/eval_set.json` holds 52 labelled questions
+over the demo documents in two splits: `dev` (18 answerable, 3 off-topic,
+used while tuning) and a held-out `test` split (22 answerable, 8 that must
+hand off: paraphrases, near-miss questions, normalisation and an injection
+attempt). `python scripts/eval_retrieval.py` prints per-question results,
+per-category pass rates and 95% confidence intervals. Currently dev is
+18/18 hit@1 and 3/3 handoffs; test is 18/22 hit@1 and 5/8 handoffs.
+`tests/test_eval.py` keeps dev perfect and fails if test drops below those
+measured values. The audit, failure categories (missed paraphrases,
+single-stray-word false matches) and what is not measured (the optional
+LLM step) are in [docs/evals.md](docs/evals.md).
 
 ### Optional grounded LLM step
 
