@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- **Browser E2E tests** (`e2e/`, Playwright + headless Chromium, own CI
+  job): sign-up, sign-out and sign-in, a refused wrong password, document
+  upload in Admin, in-app chat with a citation, widget key + origin
+  allowlist, the widget on an allowlisted origin (cited answer, follow-up
+  handoff, `Escape` returns focus) and refusal on an unlisted origin.
 - **Eval audit** ([docs/evals.md](docs/evals.md)): the retrieval eval set
   gains `split` (dev / held-out test) and `category` fields and 30 held-out
   test cases. `scripts/eval_retrieval.py` reports hit@1, hit@3, handoff

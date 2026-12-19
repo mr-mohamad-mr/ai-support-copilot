@@ -445,4 +445,20 @@ prompt-injection cases, request IDs, JSON logs (no secrets or bodies) and
 and the frontend (served pages, no-`innerHTML` XSS guard, `node --check` on
 every JS file, a full register → chat journey).
 
+**Browser end-to-end tests** (`e2e/`, Playwright with headless Chromium)
+run the real app under uvicorn on a free local port with a throwaway
+database, plus a second local origin that plays the customer's website.
+They create a workspace and sign in through the UI, upload a document in
+Admin, ask in Chat and check the citation, create a widget key and
+allowlist the website origin, then use the widget on that website: a cited
+answer, a follow-up handoff, `Escape` closing the panel with focus back on
+the launcher, and the conversation showing up in Admin. A website that is
+not on the allowlist is refused. CI runs them in their own job.
+
+```bash
+.venv/bin/pip install -r requirements-e2e.txt
+.venv/bin/python -m playwright install chromium   # add --with-deps on a fresh Linux box
+.venv/bin/python -m pytest e2e/ -q
+```
+
 See [CHANGELOG.md](CHANGELOG.md) for changes between versions.

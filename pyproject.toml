@@ -17,6 +17,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S105", "S106", "S107", "S108", "S603", "S607"]  # test passwords, node subprocess
+"e2e/*" = ["S105", "S310", "S603"]  # throwaway test password, local URLs, uvicorn subprocess
 "scripts/*" = ["S311"]  # synthetic benchmark text, not security
 
 [tool.ruff.lint.isort]

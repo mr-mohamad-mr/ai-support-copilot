@@ -1,0 +1,4 @@
+# Browser end-to-end tests (e2e/). CI installs this plus requirements-dev.txt
+# and then `python -m playwright install --with-deps chromium`.
+-r requirements-dev.txt
+playwright==1.66.1
