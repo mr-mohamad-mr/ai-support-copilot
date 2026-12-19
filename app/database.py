@@ -26,6 +26,12 @@ DEFAULT_DB_PATH = Path(
 )
 
 SCHEMA = """
+-- Small key/value store for schema facts, e.g. the search analyzer version.
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS tenants (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -120,7 +126,8 @@ CREATE INDEX IF NOT EXISTS idx_messages_tenant
 
 # Full-text index over chunk text (SQLite FTS5, BM25 ranking). Each chunk
 # stores ``search_text``: its normalised search terms (see
-# ``retrieval.index_text``: lowercased, stopwords removed, light stemming),
+# ``retrieval.index_text``: Unicode-normalised, stopwords removed, light
+# stemming; versioned by ``retrieval.ANALYZER_VERSION``),
 # so the index and the Python scorer agree on every term. The FTS table is
 # external-content (it reads ``chunks.search_text``) and triggers
 # keep the index in sync on insert/update/delete — including deletes that
@@ -172,8 +179,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
     - ``chunks.search_text`` + ``chunks_fts``: the FTS5 index. On an
       existing database the search terms are backfilled for every chunk
       and the index is built in one rebuild.
+    - ``meta.analyzer_version``: when ``retrieval.ANALYZER_VERSION`` differs
+      from the version the stored search terms were built with, every
+      chunk's ``search_text`` is re-analysed from its text and the FTS5
+      index rebuilt, so documents and questions always share one analyzer.
     """
-    from .retrieval import index_text  # local import: retrieval has no DB import
+    # local import: retrieval has no DB import
+    from .retrieval import ANALYZER_VERSION, index_text
 
     columns = {row[1] for row in conn.execute("PRAGMA table_info(messages)")}
     if "citations" not in columns:
@@ -202,3 +214,30 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.executescript(FTS_SCHEMA)
         conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES ('rebuild')")
         conn.commit()
+    _reindex_if_analyzer_changed(conn, ANALYZER_VERSION, index_text)
+
+
+def analyzer_version(conn: sqlite3.Connection) -> int | None:
+    row = conn.execute("SELECT value FROM meta WHERE key = 'analyzer_version'").fetchone()
+    return int(row[0]) if row else None
+
+
+def _reindex_if_analyzer_changed(conn: sqlite3.Connection, version: int, index_text) -> None:
+    stored = analyzer_version(conn)
+    if stored == version:
+        return
+    has_chunks = conn.execute("SELECT 1 FROM chunks LIMIT 1").fetchone()
+    # A database with chunks but no recorded version was built by analyzer 1.
+    if has_chunks:
+        rows = conn.execute("SELECT id, text FROM chunks").fetchall()
+        # The chunks_fts_au trigger re-indexes each updated row.
+        conn.executemany(
+            "UPDATE chunks SET search_text = ? WHERE id = ?",
+            [(index_text(r["text"]), r["id"]) for r in rows],
+        )
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES ('analyzer_version', ?)"
+        " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (str(version),),
+    )
+    conn.commit()

@@ -7,7 +7,10 @@ retrieval is the right first retriever. No embedding service, no network.
 
 How a question is answered:
 
-1. The question is tokenized (lowercase alphanumerics, stopwords removed).
+1. The question is analysed exactly like the documents were at ingestion
+   (``tokenize`` + ``stem``): Unicode-normalised (NFKD, accents removed,
+   case-folded), split into runs of letters and digits in any script,
+   stopwords removed, light English stemming.
 2. FTS5 finds candidate chunks containing any query term, restricted to
    the caller's tenant, ordered by FTS5's ``bm25()`` (``CANDIDATE_POOL``).
    The index is maintained by triggers (see ``database.py``), so nothing
@@ -30,6 +33,7 @@ from __future__ import annotations
 import math
 import re
 import sqlite3
+import unicodedata
 from dataclasses import dataclass, field
 
 # Relevance floor on the normalised BM25 score (0..1). A chunk below it is
@@ -56,7 +60,15 @@ MAX_TOP_K = 10
 # Sentences quoted per cited chunk in the assembled answer.
 MAX_SENTENCES_PER_CHUNK = 2
 
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
+# The analyzer is part of the index contract: chunks.search_text is built
+# with it, so a change to tokenize/stem/normalize must bump this version.
+# database._migrate re-analyses every stored chunk when it differs.
+#   1: lowercase ASCII [a-z0-9]+ (until 1.1.0)
+#   2: Unicode NFKD + accent stripping + casefold, letters/digits in any script
+ANALYZER_VERSION = 2
+
+# Runs of letters and digits in any script (``\w`` without the underscore).
+_TOKEN_RE = re.compile(r"[^\W_]+")
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
 
 # Small English stopword set: words that carry no topical meaning for
@@ -111,13 +123,30 @@ def index_text(text: str) -> str:
     return " ".join(stem(t) for t in tokenize(text))
 
 
+def normalize(text: str) -> str:
+    """Fold the ways one word can be typed into one form.
+
+    NFKD compatibility decomposition maps full-width and other presentation
+    forms to their plain letters and digits ("３０" -> "30", "ﬁ" -> "fi");
+    combining marks are then dropped, so accented and unaccented spellings
+    match ("café" == "cafe", "Rückgabe" == "Ruckgabe"); ``casefold`` is
+    lowercasing for every script ("ß" -> "ss").
+    """
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return stripped.casefold()
+
+
 def tokenize(text: str) -> list[str]:
-    """Lowercase alphanumeric tokens, stopwords removed.
+    """Normalised letter/digit tokens, stopwords removed.
 
     Numbers are kept (order numbers, "30 days") and hyphenated words split
     ("pre-paid" -> "pre", "paid"), which matches how users phrase queries.
+    Letters of every script are kept, so a knowledge base written in, say,
+    Russian or Persian is searchable (whitespace and punctuation split
+    words; scripts written without spaces are not segmented).
     """
-    return [t for t in _TOKEN_RE.findall(text.lower()) if t not in STOPWORDS]
+    return [t for t in _TOKEN_RE.findall(normalize(text)) if t not in STOPWORDS]
 
 
 @dataclass
@@ -137,7 +166,8 @@ class ScoredChunk:
 
 
 def _fts_query(terms: list[str]) -> str:
-    # Terms are [a-z0-9]+ (see tokenize), so quoting them is always safe.
+    # Terms are runs of letters/digits (see tokenize): no quotes, spaces or
+    # FTS5 operators, so quoting them is always safe.
     return " OR ".join(f'"{t}"' for t in terms)
 
 

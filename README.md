@@ -175,8 +175,12 @@ show up in Admin with `channel: "widget"`.
 
 `POST /chat` asks a question against the tenant's own documents:
 
-1. The question is tokenized (lowercase, stopwords removed, light
-   stemming so "refund" matches "refunds" and "refunded").
+1. The question goes through the same analyzer the documents did:
+   Unicode-normalised (full-width forms and ligatures folded, accents
+   removed, case-folded, so "Café", "cafe" and "ｃａｆｅ" match), split into
+   letters and digits of any script (a Russian or Persian knowledge base
+   is searchable), stopwords removed, light stemming so "refund" matches
+   "refunds" and "refunded".
 2. SQLite FTS5 returns candidate chunks for the tenant, ranked by `bm25()`.
    The index is updated by triggers when documents are added or deleted,
    so nothing is rebuilt per request.
@@ -187,7 +191,9 @@ show up in Admin with `channel: "widget"`.
    markers and one citation per chunk.
 
 Existing databases are migrated on startup (search terms backfilled, index
-built once).
+built once). The analyzer is versioned (`retrieval.ANALYZER_VERSION`): when
+it changes, every stored chunk is re-analysed once and the FTS5 index
+follows, so documents and questions never use different analyzers.
 
 **Latency** (`scripts/bench_chat.py`, 4 synthetic documents, 4,406 chunks,
 30 questions, in-process): the old per-request TF-IDF rebuild took a median

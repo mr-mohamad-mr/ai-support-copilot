@@ -35,6 +35,13 @@
   references, with links to their source repositories.
 
 ### Changed
+- **Search analyzer v2** (`retrieval.normalize`, `ANALYZER_VERSION = 2`):
+  text is NFKD-normalised, accents stripped and case-folded before
+  tokenizing, and tokens are letters/digits of any script. Before, only
+  `[a-z0-9]` survived, so a non-English knowledge base had no search terms
+  (every question was handed off) and "cafe" did not match "café".
+  Existing databases re-analyse their chunks once on startup (a `meta`
+  table records the analyzer version). No change on the English eval set.
 - Tests: each test gets its own SQLite file in `tmp_path` (was a fixed
   file inside `tests/`, shared by every test), a `db_path` fixture
   replaces the imported constant, and password hashing uses a low work factor in tests only
