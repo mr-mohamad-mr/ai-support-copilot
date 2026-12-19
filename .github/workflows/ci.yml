@@ -52,3 +52,17 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Test (pytest e2e/)
         run: python -m pytest e2e/ -q
+
+  docker:
+    name: docker build + container smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate docker-compose.yml
+        run: COPILOT_SECRET=ci-only docker compose config --quiet
+      - name: Build image
+        run: docker build --pull -t ai-support-copilot:ci .
+      - name: Image size
+        run: docker image ls ai-support-copilot:ci --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+      - name: Smoke test (read-only container, healthcheck, /health, /chat)
+        run: scripts/docker_smoke.sh ai-support-copilot:ci

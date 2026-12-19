@@ -1,10 +1,28 @@
+# Only app/, scripts/, demo-data/ and requirements.txt are copied into the
+# image; everything else is kept out of the build context.
+.git/
+.github/
 .venv/
-__pycache__/
+venv/
+**/__pycache__/
 *.pyc
 .pytest_cache/
-copilot.db
-copilot.db-wal
-copilot.db-shm
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+copilot.db*
+*.db
+*.db-wal
+*.db-shm
 .env
-.git/
-tests/test_copilot.db*
+.env.*
+!.env.example
+tests/
+e2e/
+docs/
+Dockerfile
+docker-compose.yml
+.dockerignore
+requirements-dev.txt
+requirements-e2e.txt

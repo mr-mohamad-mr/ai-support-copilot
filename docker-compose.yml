@@ -13,9 +13,22 @@
 services:
   api:
     build: .
-    image: ai-support-copilot:latest
+    image: ai-support-copilot:local
     container_name: copilot-api
     restart: unless-stopped
+    # Least privilege: read-only root filesystem (the database is on the
+    # volume, /tmp is a small tmpfs), no Linux capabilities, no setuid
+    # escalation, and bounded memory and process count.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 256
+    stop_grace_period: 10s
     ports:
       # Bind to localhost only: the app has no TLS of its own.
       - "127.0.0.1:${COPILOT_PORT:-8000}:8000"

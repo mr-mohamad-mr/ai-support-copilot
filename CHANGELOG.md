@@ -13,6 +13,15 @@
   and dropped in forced-colors mode; they are now outlines.
 
 ### Changed
+- **Container**: two-stage `Dockerfile` (virtualenv built in a build stage,
+  copied into the runtime), base image pinned by tag and digest
+  (`python:3.12.16-slim-trixie@sha256:d348…0c14`), fixed non-root uid
+  10001, exec-form `HEALTHCHECK`, a stricter `.dockerignore`. Compose adds
+  a read-only root filesystem with tmpfs `/tmp`, `cap_drop: [ALL]`,
+  `no-new-privileges` and memory/pid limits. New CI job: compose
+  validation, `docker build` and `scripts/docker_smoke.sh` (healthcheck,
+  `/health`, sign-up, document, cited `/chat`). Dependabot watches the
+  base image.
 - Accessibility pass from a Web Interface Guidelines audit: skip link, ARIA
   tabs with arrow keys, `aria-invalid` + focus on empty required fields,
   `aria-describedby` hints, Enter-to-send in Chat, a polite "Thinking…"

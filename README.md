@@ -379,11 +379,21 @@ cp .env.example .env   # set a real COPILOT_SECRET
 docker compose up --build
 ```
 
-Then open <http://127.0.0.1:8000/>. The app runs as a non-root user in a
-single container; the SQLite database lives in the named volume
-`copilot-data` (mounted at `/data`), so data survives `docker compose down`.
-The port is bound to localhost only and the container health-checks
-`GET /health`. Seed demo data inside the stack with:
+Then open <http://127.0.0.1:8000/>. The SQLite database lives in the named
+volume `copilot-data` (mounted at `/data`), so data survives
+`docker compose down`. The port is bound to localhost only and the
+container health-checks `GET /health`.
+
+The image is two-stage: dependencies are installed into a virtualenv in a
+build stage and only that is copied into the runtime stage, on
+`python:3.12.16-slim-trixie` pinned by digest (Dependabot bumps it). It
+runs as a fixed non-root uid (10001). Compose runs it with a read-only
+root filesystem (plus a small tmpfs `/tmp`), all Linux capabilities
+dropped, `no-new-privileges`, and memory and process limits, and restarts
+it unless stopped. CI validates the compose file, builds the image and
+runs `scripts/docker_smoke.sh`, which starts the container with the same
+restrictions, waits for the healthcheck to report healthy and then signs
+up, adds a document and gets a cited `/chat` answer over HTTP. Seed demo data inside the stack with:
 
 ```bash
 docker compose run --rm api python scripts/seed_demo.py --base-url http://api:8000 --demo-chats
