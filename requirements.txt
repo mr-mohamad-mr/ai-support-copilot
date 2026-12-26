@@ -1,7 +1,7 @@
 # Runtime dependencies, pinned to the exact versions CI installs and tests.
 # Update deliberately: bump, run `ruff check . && pytest`, commit together.
 fastapi==0.168.3
-starlette==1.10.0
+starlette==1.11.2
 pydantic==2.14.4
 pydantic_core==2.50.5
 annotated-doc==0.0.7
