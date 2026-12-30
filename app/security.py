@@ -48,7 +48,13 @@ def verify_password(password: str, stored: str) -> bool:
     except ValueError:
         # A corrupted stored hash must fail verification, not raise.
         return False
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ITERATIONS)
+    try:
+        password_bytes = password.encode()
+    except UnicodeEncodeError:
+        # JSON permits unpaired surrogate escapes ("\\ud800"); they cannot be
+        # UTF-8 encoded, so they can never match a stored hash.
+        return False
+    digest = hashlib.pbkdf2_hmac("sha256", password_bytes, salt, PBKDF2_ITERATIONS)
     return hmac.compare_digest(digest.hex().encode(), digest_hex.encode())
 
 

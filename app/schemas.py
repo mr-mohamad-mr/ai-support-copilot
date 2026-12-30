@@ -9,6 +9,16 @@ from pydantic import BaseModel, Field, field_validator
 MAX_DOCUMENT_CHARS = 1_000_000
 
 
+def _reject_surrogates(value: str) -> str:
+    """JSON allows unpaired surrogate escapes ("\\ud800") that cannot be
+    UTF-8 encoded; reject them instead of failing later in hashing."""
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        raise ValueError("must be valid Unicode text") from None
+    return value
+
+
 class TenantOut(BaseModel):
     id: int
     name: str
@@ -27,6 +37,11 @@ class RegisterIn(BaseModel):
     username: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_.-]+$")
     password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("password")
+    @classmethod
+    def _password_encodable(cls, value: str) -> str:
+        return _reject_surrogates(value)
+
 
 class LoginIn(BaseModel):
     username: str
@@ -37,6 +52,11 @@ class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_.-]+$")
     password: str = Field(min_length=8, max_length=128)
     role: Literal["admin", "agent"] = "agent"
+
+    @field_validator("password")
+    @classmethod
+    def _password_encodable(cls, value: str) -> str:
+        return _reject_surrogates(value)
 
 
 class UserSummary(BaseModel):

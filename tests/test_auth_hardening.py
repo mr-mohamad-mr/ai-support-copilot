@@ -192,3 +192,21 @@ def test_password_hashing_uses_the_production_work_factor():
     from conftest import PRODUCTION_PBKDF2_ITERATIONS
 
     assert PRODUCTION_PBKDF2_ITERATIONS == 200_000
+
+
+def test_lone_surrogate_password_is_rejected_not_a_500(client):
+    """JSON allows an unpaired surrogate escape; ``str.encode()`` cannot encode
+    it, so it must fail validation/auth instead of crashing the request."""
+    body = '{"tenant_name": "Acme", "username": "alice", "password": "pass\\ud800word1"}'
+    resp = client.post(
+        "/auth/register", content=body, headers={"Content-Type": "application/json"}
+    )
+    assert resp.status_code == 422, resp.text
+
+    register(client)
+    login = client.post(
+        "/auth/login",
+        content='{"username": "alice", "password": "\\ud800"}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert login.status_code == 401, login.text
