@@ -58,6 +58,17 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(digest.hex().encode(), digest_hex.encode())
 
 
+# A valid-format hash nobody knows the password of. Logging in as an unknown user verifies
+# against it so the request costs the same PBKDF2 work as a wrong password for a real user;
+# without it the fast "no such user" path lets an attacker enumerate usernames by timing.
+_DUMMY_HASH = hash_password(secrets.token_hex(16))
+
+
+def burn_password_check(password: str) -> None:
+    """Spend one password verification's worth of time for a user that does not exist."""
+    verify_password(password, _DUMMY_HASH)
+
+
 def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 

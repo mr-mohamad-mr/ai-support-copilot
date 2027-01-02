@@ -91,6 +91,7 @@ from .schemas import (
 )
 from .security import (
     AuthError,
+    burn_password_check,
     create_token,
     decode_token,
     hash_password,
@@ -351,6 +352,8 @@ def login(data: LoginIn, request: Request, db: DbDep) -> TokenOut:
         "SELECT id, tenant_id, username, role, password_hash FROM users WHERE username = ?",
         (data.username,),
     ).fetchone()
+    if row is None:
+        burn_password_check(data.password)  # equalise timing with the wrong-password path
     if row is None or not verify_password(data.password, row["password_hash"]):
         ratelimit.login_failures.hit(account_key)
         ratelimit.login_failures_ip.hit(ip)

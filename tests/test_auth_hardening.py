@@ -210,3 +210,26 @@ def test_lone_surrogate_password_is_rejected_not_a_500(client):
         headers={"Content-Type": "application/json"},
     )
     assert login.status_code == 401, login.text
+
+
+def test_login_unknown_user_costs_a_password_verification(client, monkeypatch):
+    """An unknown username must do the same PBKDF2 work as a wrong password, or the fast
+    path leaks which usernames exist through response time."""
+    from app import security
+
+    register(client, username="alice", password="correct-horse")
+    calls = []
+    real = security.hashlib.pbkdf2_hmac
+
+    def counting(*a, **kw):
+        calls.append(1)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(security.hashlib, "pbkdf2_hmac", counting)
+    r = client.post("/auth/login", json={"username": "nobody", "password": "whatever-1"})
+    assert r.status_code == 401
+    unknown = len(calls)
+    calls.clear()
+    r = client.post("/auth/login", json={"username": "alice", "password": "wrong-pass-1"})
+    assert r.status_code == 401
+    assert unknown == len(calls) == 1
